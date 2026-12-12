@@ -1,6 +1,6 @@
 # Threat model
 
-**Status:** Phase 1A design model. No live security test, SQL change, deployment, or independent Supabase catalog inspection was performed in this phase. The PostgreSQL 17 and existing event-trigger/function facts below were supplied by the project owner.
+**Status:** Phase 1A threat model, updated with the read-only live Supabase catalog and Dashboard configuration audit recorded in [PHASE_1B_LIVE_SUPABASE_AUDIT.md](PHASE_1B_LIVE_SUPABASE_AUDIT.md). No application schema, SQL migration, policy, grant, Auth setting, Data API setting, storage bucket, or deployment was changed by that audit. Isolated trigger rehearsal and live security testing remain outstanding.
 
 ## System and trust boundaries
 
