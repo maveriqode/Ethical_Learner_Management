@@ -30,19 +30,29 @@ Classification is about data impact, not the table alone. A single JSON field or
 | Report exports | C2–C3 | Default to aggregates; row-level exports require approval and logged purpose. Private export storage, expiry, short-lived download. |
 | Audit / admin activity | C3 | Actor, action, target, scope, outcome, correlation id and redacted delta; no secrets or unnecessary full record snapshots. |
 
-## Proposed retention schedule
+## Retention and legal holds: decision required
 
-This is a starting proposal, not legal advice or a final statutory schedule.
+No universal retention duration is approved by this design. The earlier Phase 1A illustrative 12-month and seven-year durations are withdrawn as defaults; they must not be treated as legal or institutional policy. Before collection, the institution's records owner and India counsel must map each record class to its purpose, legal basis, erasure trigger, applicable statutory/tax/accreditation retention, litigation hold, processor obligations and backup deletion window. Make approved schedules effective-dated and configurable by record category; retain a reason and policy version for each exception/hold.
 
-- **Prospect/application not admitted:** retain only while needed for admissions and appeal obligations; proposed 12 months from closure, then delete or irreversibly de-identify, subject to consent and applicable law.
-- **Student academic and attendance record:** retain for the institutionally approved education-record period; likely tied to completion and appeal/accreditation requirements. Exact period unresolved.
-- **Finance invoices, payment/refund and approval evidence:** proposed seven years from financial close, subject to accountant and jurisdictional confirmation.
-- **Audit and role-change records:** proposed seven years, subject to legal hold and compliance confirmation; preserve records needed to explain access to retained educational/financial records.
-- **Notifications and routine communications:** proposed 12 months unless a case, complaint, or legal hold requires retention.
-- **Temporary signed URLs and export artifacts:** URLs expire within minutes; exports expire within 24 hours by default. Delete object and record at expiry unless legal hold.
-- **Backups:** define a bounded rotation and documented deletion propagation; backup retention must not silently exceed the governing data schedule.
+The DPDP Rules 2025 include purpose/class-specific erasure and security-log provisions; any minimum log/data periods apply only to their defined scope and commencement. Do not turn them into a blanket one-year or seven-year rule. Re-check commencement notifications and later amendments before production. Where consent is the processing basis, support withdrawal with comparable ease, preserve the withdrawal event, stop downstream processing where required, and retain only records supported by another lawful requirement. A legal hold needs owner, reason, review date and access audit; purges/anonymisation need approval and a durable redacted audit event. Backups must follow a documented bounded rotation and restore/erasure procedure.
 
-Implement retention with explicit retention_until, legal-hold state where justified, monitored purge jobs, and an audit event for deletion/anonymization. Avoid silent indefinite retention. Legal holds suspend only relevant deletion and require owner, reason, and review date. Student deletion/anonymization must preserve only records the institution is permitted/required to retain and sever identity links where lawful.
+## India-first defaults and DPDP design guardrails
+
+- Initial deployment jurisdiction: India; keep country/jurisdiction as data so later country-specific rules can be added. This default does not settle the legal role of each institution or platform operator.
+- Currency: INR, integer paise. Time: UTC in PostgreSQL, Asia/Kolkata default institution/branch timezone, branch override supported. Phone: E.164, +91 UI default, international numbers accepted.
+- The Act defines a child as an individual who has not completed eighteen years. Do not assume every learner is a child: record an age state of unknown/child/adult only when needed, with policy version and reassessment date; collect exact date of birth only where a documented purpose requires it, in a separate restricted record.
+- The Act section 9 and Rules 10/11 describe verifiable consent/guardian due diligence for children and people with a lawful guardian, subject to commencement, prescribed rules and exemptions. Record purpose, notice version, consenting principal/guardian, method, status, timestamps and withdrawal; do not store copies of identity documents or government identifiers by default. Use a non-reversible verification reference only when approved. A guardian relationship is not itself consent or access authorization.
+- The DPDP Rules' Fourth Schedule education-institution entry is purpose-limited to tracking/behavioural monitoring for educational activities or child safety; it is not a blanket exemption for all processing of learners' data. Any applicable exemption must be determined by counsel and captured as purpose-specific policy, never inferred from institution type.
+- Identity and accommodation information is C3. Keep it out of general profile/application JSON; store only necessary verification state or an approved minimum adjustment, with per-learner need-to-know access and access auditing. Avoid diagnosis and document copies unless independently justified.
+- Payments remain disabled until an Indian gateway is chosen/configured with server-held credentials. Provider settings store no secret. GST-compatible invoices snapshot configurable registration, place-of-supply, tax components and tax-rule version; no rate or universal GST treatment is hard-coded.
+
+## Official India privacy references
+
+- [Digital Personal Data Protection Act, 2023 (MeitY/Gazette)](https://www.meity.gov.in/static/uploads/2024/02/Digital-Personal-Data-Protection-Act-2023.pdf), including definitions of child/Data Fiduciary and sections on lawful purpose, notice, consent and child data.
+- [DPDP Act commencement notification, G.S.R. 843(E)](https://www.meity.gov.in/static/uploads/2025/11/c56ceae6c383460ca69577428d36828b.pdf).
+- [Digital Personal Data Protection Rules, 2025, G.S.R. 846(E)](https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf), including commencement, child/guardian verification and Fourth Schedule conditions.
+
+These references inform system design; legal counsel must confirm current effect, exemptions, required evidence and institution-specific obligations before production.
 
 ## Supabase Storage design
 
