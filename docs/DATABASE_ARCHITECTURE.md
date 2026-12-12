@@ -90,7 +90,7 @@ For each endpoint, validate the Supabase access token, derive auth.uid(), read c
 
 Keep append-only audit_events with actor, tenant/branch, action, entity kind/id, request/correlation id, timestamp, outcome, and a minimal redacted change summary. Do not store passwords, auth tokens, full payment data, full application attachments, or unnecessary sensitive before/after JSON. Restrict access to audit readers and audit writers; deny client UPDATE/DELETE. Capture role changes, scope changes, approvals/rejections, admission decisions, finance mutations, refunds, certificate issue/revoke, exports, file access where required, and administrative access.
 
-Proposed default retention is seven years for financial/approval/audit evidence, subject to legal and institutional retention schedules; student personal records follow the approved education-record schedule and applicable jurisdiction. Partition large audit/event tables by month after volume is known. Restrict archival, legal hold, purge, and export to a documented privileged process with a second-person approval; retain a purge audit record. Confirm applicable India and any other student jurisdictions before adopting this as policy.
+No universal retention duration is approved. Retention is purpose/category-specific, effective-dated and subject to India counsel, accounting/records owner, statutory/tax/accreditation obligations, legal holds, processor contracts and backup deletion. Prior illustrative 12-month and seven-year periods are withdrawn as defaults. Partition large audit/event tables only after measured volume. Restrict archival, legal hold, purge and export to a documented privileged process with independent approval and a purge audit record.
 
 ## 7. Storage
 
