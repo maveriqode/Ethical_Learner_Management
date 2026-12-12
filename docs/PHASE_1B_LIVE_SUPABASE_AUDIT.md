@@ -40,7 +40,18 @@ From the Sign In / Providers screenshot:
 | Allow anonymous sign-ins | OFF |
 | Confirm email | ON |
 
-The screenshot did not include the detailed Auth Providers list below the visible fold. The enabled provider inventory, email/password settings, phone provider state, and third-party OAuth provider state remain unverified.
+The owner subsequently supplied the complete Auth Providers inventory:
+
+| Provider | Observed state |
+|---|---|
+| Email | ENABLED |
+| Phone | DISABLED |
+| SAML 2.0 | DISABLED |
+| Web3 Wallet | DISABLED |
+| Apple, Azure, Bitbucket, Discord, Facebook, Figma, GitHub, GitLab, Google, Kakao, Keycloak, LinkedIn (OIDC), Notion, Twitch, X/Twitter OAuth 2.0, deprecated Twitter, Slack (OIDC), deprecated Slack, Spotify, WorkOS, Zoom | All DISABLED |
+| Custom Providers | Section available; no configured provider was reported |
+
+**Provider decision:** Email is the only enabled provider observed. Keep phone, SAML, Web3, social OAuth and custom providers disabled until a documented business requirement, provider credentials, callback/redirect configuration, account-linking rules and security review are approved. Do not enable Google or phone merely for convenience. Email being enabled does not establish that production SMTP/delivery, templates, sender domain, quotas or leaked-password protection are ready; those remain separate checks.
 
 **Proposed application onboarding rule:** A successful Supabase signup must not grant an application role or institution membership. New identities begin with no application access until a trusted invitation/admission/staff-provisioning workflow links them to an approved record and assigns a server-controlled role. Decide before public launch whether open signup remains enabled or is disabled in favor of invitation-only onboarding.
 
