@@ -57,19 +57,23 @@ Avoid helpers when a policy can safely use direct, indexed predicates. If policy
 
 This helper is a proposal, not an implementation. Reconsider if a non-definer design avoids recursive RLS without exposing role rows or creating unsafe JWT staleness. Any future SECURITY DEFINER routine requires a written necessity, fixed safe search path, minimal return surface, explicit grants, and a dedicated security review.
 
-## 4. Existing public.rls_auto_enable() and ensure_rls
+## 4. Existing public.rls_auto_enable() and ensure_rls — live audit
 
-The following are observations supplied for this design: live PostgreSQL is 17; public.rls_auto_enable() is SECURITY DEFINER, EXECUTE is granted to anon and authenticated, and enabled event trigger ensure_rls is attached to it. They have not been independently verified in the project catalog during this phase because no Supabase database connector/session is available here. Do not treat the assumed function body, event type, owner, search path, grants, or dependencies as known.
+A read-only Supabase catalog inspection was completed on 2026-12-13 for project `nqautevgnztparltgcup`. The full configuration record is in [PHASE_1B_LIVE_SUPABASE_AUDIT.md](PHASE_1B_LIVE_SUPABASE_AUDIT.md).
 
-An event trigger runs on configured DDL events; it is not an ordinary RPC endpoint. An EXECUTE grant alone does not establish that an untrusted caller can invoke its body directly. The practical risk depends on which DDL events/tags it handles, who can issue those DDL commands, its owner privileges, body, search path, dynamic SQL, and whether it does anything beyond enabling RLS. A narrowly scoped auto-enable routine may be a useful fail-closed guard: RLS without policies blocks ordinary API roles. It does not prove that policies are correct, prevent owner/service-role bypass, or protect storage.
+Observed facts:
 
-**Safe remediation plan (read-only inspection first; no changes in Phase 1A):**
+- PostgreSQL 17.12; no application relations, public policies, custom public types, indexes, constraints, storage buckets, or storage policies existed at audit time.
+- `public.rls_auto_enable()` is owned by `postgres`, returns `event_trigger`, is SECURITY DEFINER, and has `search_path=pg_catalog`.
+- Enabled event trigger `ensure_rls` is attached to `ddl_command_end` for `CREATE TABLE`, `CREATE TABLE AS`, and `SELECT INTO`.
+- The function filters DDL commands to public table/partitioned-table objects and runs `ALTER TABLE ... ENABLE ROW LEVEL SECURITY`.
+- The function catches `WHEN OTHERS` and logs rather than re-raising. This is a fail-open concern: table-creation DDL could succeed even if automatic RLS enabling fails.
+- Effective function privileges include PUBLIC EXECUTE; the Security Advisor reported anon/authenticated SECURITY DEFINER execute warnings. The Data API Dashboard showed 0 of 1 public functions exposed.
+- A direct SQL invocation was rejected with PostgreSQL's trigger-only function error. This does not prove an HTTP PostgREST RPC attempt is impossible.
 
-1. Record a protected backup and inspect catalog facts in a read-only session: exact pg_get_functiondef, function owner, prosecdef, proconfig (search_path), ACL expanded to grantee names, event-trigger event/tags/enabled state/function OID, schema CREATE privileges, dependencies, and existing public-table RLS/force-RLS state. Do not copy secrets or learner rows into issue logs.
-2. Review the body for dynamic SQL, identifier quoting, unqualified object resolution, caller-controlled inputs, exception swallowing, unintended schemas/tables, and whether it only enables RLS. Confirm which roles can create affected objects and who owns them. Treat function text and trigger metadata as security-sensitive.
-3. In a disposable local Supabase instance or isolated project branch, reproduce current behavior and test migration/service workflows with the trigger enabled. Verify that tables become RLS-enabled and remain inaccessible to anon/authenticated until explicit policies exist. Test trigger behavior after changing grants.
-4. Design explicit RLS statements plus a migration/CI catalog check. If the trigger is sound and useful, retain it and least-privilege its grants only after demonstrating that revocation does not break event-trigger execution. If unsafe or redundant, replace it with the explicit migration guard first.
-5. Only in a separately reviewed, approved migration, alter grants/function/trigger in a transaction where supported, with a documented rollback and monitoring plan. Do not drop or disable ensure_rls before a tested replacement is active. Confirm owner and event-trigger permissions with Supabase/PostgreSQL documentation and a staging rehearsal.
+**Disposition:** No production change is authorized from these observations alone. Do not blindly drop/disable the trigger or revoke EXECUTE. Reproduce the behavior in a disposable local Supabase stack or isolated branch; test DDL roles, trigger firing, exception/failure behavior, PostgREST reachability and the effect of any ACL change. Then choose a least-privilege remediation with a rollback plan.
+
+Regardless of whether the event trigger is retained, every migration must explicitly enable RLS on each exposed application table, create reviewed policies, apply least-privilege grants, and run catalog assertions. The trigger is not a substitute for migration checks, correct policies, FORCE RLS review, or protection against owner/service-role bypass.
 
 ## 5. Trusted server operations
 
