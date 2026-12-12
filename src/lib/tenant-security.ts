@@ -1,4 +1,4 @@
-import { supabase } from "./supabase";
+import { getSupabaseClient } from "./supabase";
 
 export type AppRole = "super_admin" | "admin" | "admissions" | "finance" | "mentor" | "student";
 export type AccessContext = {
@@ -14,7 +14,7 @@ export type AccessContext = {
 
 /** UI context only. PostgreSQL RLS and trusted RPCs remain the authorization boundary. */
 export async function getAccessContext() {
-  return supabase.functions.invoke<AccessContext>("access-context", { method: "GET" });
+  return getSupabaseClient().functions.invoke<AccessContext>("access-context", { method: "GET" });
 }
 
 export async function getMyMemberships() {
@@ -23,7 +23,7 @@ export async function getMyMemberships() {
 }
 
 export async function getStaffInvitationStatus(invitationId: string) {
-  return supabase.functions.invoke<{ invitationId: string; status: string; expiresAt: string }>("access-change", {
+  return getSupabaseClient().functions.invoke<{ invitationId: string; status: string; expiresAt: string; institutionName: string; role: AppRole; scope: string; branchName: string | null }>("access-change", {
     body: { action: "invitation-status", invitationId },
   });
 }
@@ -32,19 +32,19 @@ export async function requestStaffInvitation(input: {
   requestId: string; institutionId: string; branchId?: string | null; email: string;
   role: Extract<AppRole, "admissions" | "finance" | "mentor">;
 }) {
-  return supabase.functions.invoke<{ invitationId: string; status: string }>("provision-invitation", {
+  return getSupabaseClient().functions.invoke<{ invitationId: string; status: string; emailSent?: boolean }>("provision-invitation", {
     body: { ...input, branchId: input.branchId ?? null },
   });
 }
 
 export async function acceptStaffInvitation(invitationId: string) {
-  return supabase.functions.invoke<{ status: "accepted" | "already_used" | "revoked" | "expired" | "rejected" }>(
+  return getSupabaseClient().functions.invoke<{ status: "accepted" | "already_used" | "revoked" | "expired" | "rejected" | "already_member" }>(
     "accept-invitation", { body: { invitationId } },
   );
 }
 
 export async function revokeStaffInvitation(invitationId: string, reasonCode: string) {
-  return supabase.functions.invoke<{ status: "revoked" }>("access-change", {
+  return getSupabaseClient().functions.invoke<{ status: "revoked" }>("access-change", {
     body: { action: "revoke-invitation", invitationId, reasonCode },
   });
 }
@@ -57,9 +57,9 @@ export type AccessChangeRequest = {
 };
 
 export async function requestAccessChange(input: AccessChangeRequest) {
-  return supabase.functions.invoke<{ requestId: string }>("access-change", { body: input });
+  return getSupabaseClient().functions.invoke<{ requestId: string }>("access-change", { body: input });
 }
 
 export async function decideAccessChange(input: { action: "decide"; requestId: string; approve: boolean; reasonCode: string }) {
-  return supabase.functions.invoke<{ status: "applied" | "rejected" }>("access-change", { body: input });
+  return getSupabaseClient().functions.invoke<{ status: "applied" | "rejected" }>("access-change", { body: input });
 }

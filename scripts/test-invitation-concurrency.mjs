@@ -51,7 +51,7 @@ try {
 
   await contender.query("BEGIN");
   await contender.query("SELECT set_config('request.jwt.claims',$1,true)", [JSON.stringify({ sub: inviteeId, role: "authenticated" })]);
-  const secondAttempt = contender.query("SELECT public.accept_invitation($1) AS result", [invitationId]);
+  const secondAttempt = contender.query("SELECT public.accept_invitation_by_identity($1) AS result", [invitationId]);
   let waiting = false;
   const deadline = Date.now() + 5000;
   while (Date.now() < deadline) {
@@ -61,15 +61,15 @@ try {
   }
   if (!waiting) throw new Error("Second acceptance did not block on the invitation row lock");
 
-  const first = await requester.query("SELECT public.accept_invitation($1) AS result", [invitationId]);
+  const first = await requester.query("SELECT public.accept_invitation_by_identity($1) AS result", [invitationId]);
   await requester.query("COMMIT");
   const second = await secondAttempt;
   await contender.query("COMMIT");
   const outcomes = [first.rows[0].result.status, second.rows[0].result.status].sort();
   if (outcomes[0] !== "accepted" || outcomes[1] !== "already_used") {
-    throw new Error(`Unexpected concurrent acceptance results: ${outcomes.join(",")}`);
+    throw new Error(`Unexpected concurrent identity-verified acceptance results: ${outcomes.join(",")}`);
   }
-  console.log("PASS: concurrent acceptance serialized; one accepted, one already_used");
+  console.log("PASS: concurrent identity-verified acceptance serialized; one accepted, one already_used");
 } finally {
   for (const client of [requester, contender]) {
     try { await client.query("ROLLBACK"); } catch {}

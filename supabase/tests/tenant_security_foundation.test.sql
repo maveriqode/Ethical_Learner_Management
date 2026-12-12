@@ -1,5 +1,5 @@
 begin;
-select plan(48);
+select plan(58);
 
 -- Synthetic identities only. These fixtures live in the disposable local DB and roll back.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -16,7 +16,8 @@ values
  ('70000000-0000-4000-8000-000000000001','authenticated','authenticated','revokee@example.test','',null,'{}','{}',now(),now()),
  ('80000000-0000-4000-8000-000000000001','authenticated','authenticated','expired@example.test','',now(),'{}','{}',now(),now()),
  ('10000000-0000-4000-8000-000000000008','authenticated','authenticated','unassigned-mentor@example.test','',now(),'{}','{}',now(),now()),
- ('10000000-0000-4000-8000-000000000009','authenticated','authenticated','admin-a2@example.test','',now(),'{}','{}',now(),now());
+ ('10000000-0000-4000-8000-000000000009','authenticated','authenticated','admin-a2@example.test','',now(),'{}','{}',now(),now()),
+ ('10000000-0000-4000-8000-000000000010','authenticated','authenticated','existing-account@example.test','',now(),'{}','{}',now(),now());
 
 insert into public.institutions (id,slug,display_name) values
  ('aaaaaaaa-0000-4000-8000-000000000001','tenant-a','Tenant A'),
@@ -74,8 +75,9 @@ select ok((select relrowsecurity from pg_class where oid='public.audit_events'::
 select is((select count(*)::int from pg_class where relnamespace='public'::regnamespace and relkind in ('r','p') and relname = any(array['institutions','branches','user_profiles','institution_memberships','branch_memberships','role_assignments','student_profiles','batches','enrollments','mentor_assignments','invitations','access_change_requests','provisioning_events','audit_events']) and relrowsecurity),14,'every foundation table has RLS enabled');
 select ok(not has_table_privilege('anon','public.institutions','select'), 'anon has no application table access');
 select ok(not has_table_privilege('authenticated','public.institutions','insert') and not has_table_privilege('authenticated','public.institutions','update') and not has_table_privilege('authenticated','public.institutions','delete'),'authenticated clients have no direct table mutations');
-select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','app_private') and p.prosecdef and p.proname = any(array['actor_has_active_membership','actor_has_role','actor_can_access_batch','actor_can_access_student','actor_can_access_membership','actor_can_access_invitation','actor_can_access_change_request','request_invitation','record_invitation_delivery','accept_invitation','revoke_invitation','request_access_change','decide_access_change']) and p.proconfig @> ARRAY['search_path=pg_catalog, pg_temp']),13,'every SECURITY DEFINER function has a fixed safe search_path');
+select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','app_private') and p.prosecdef and p.proname = any(array['actor_has_active_membership','actor_has_role','actor_can_access_batch','actor_can_access_student','actor_can_access_membership','actor_can_access_invitation','actor_can_access_change_request','request_invitation','record_invitation_delivery','accept_invitation','accept_invitation_by_identity','get_invitation_context','revoke_invitation','request_access_change','decide_access_change']) and p.proconfig @> ARRAY['search_path=pg_catalog, pg_temp']),15,'every SECURITY DEFINER function has a fixed safe search_path');
 select ok(not has_function_privilege('anon','public.request_invitation(uuid,uuid,uuid,text,public.app_role)'::regprocedure,'execute') and has_function_privilege('authenticated','public.request_invitation(uuid,uuid,uuid,text,public.app_role)'::regprocedure,'execute'),'RPC execution is restricted to authenticated callers');
+select ok(not has_function_privilege('anon','public.get_invitation_context(uuid)'::regprocedure,'execute') and not has_function_privilege('anon','public.accept_invitation_by_identity(uuid)'::regprocedure,'execute') and has_function_privilege('authenticated','public.get_invitation_context(uuid)'::regprocedure,'execute') and has_function_privilege('authenticated','public.accept_invitation_by_identity(uuid)'::regprocedure,'execute'),'identity invitation RPC execution is authenticated-only');
 
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
@@ -179,6 +181,25 @@ select set_config('request.jwt.claims','{"sub":"80000000-0000-4000-8000-00000000
 select is(public.accept_invitation('88888888-0000-4000-8000-000000000001')->>'status','expired','expired invitation acceptance is rejected');
 select is((select status from public.institution_memberships where id='aaaaaaaa-1000-4000-8000-000000000008'),'revoked','expired invitation revokes pending membership');
 
+-- A pre-existing, confirmed Auth identity links only by its own confirmed email.
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select throws_ok(
+  $$select public.request_invitation('90000000-0000-4000-8000-000000000099','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','notadmin@example.test','admissions'::public.app_role)$$,
+  '42501','invitation scope is not authorized','mentor cannot create an invitation'
+);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select set_config('test.existing_invitation_id',public.request_invitation('90000000-0000-4000-8000-000000000010','aaaaaaaa-0000-4000-8000-000000000001',null,'existing-account@example.test','admissions')::text,true);
+select set_config('request.jwt.claims','{"sub":"80000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select ok(public.get_invitation_context(current_setting('test.existing_invitation_id')::uuid) is null,'nonmatching account cannot read invitation context');
+select is(public.accept_invitation_by_identity(current_setting('test.existing_invitation_id')::uuid)->>'status','rejected','different confirmed identity cannot accept an existing-account invitation');
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000010","role":"authenticated"}',true);
+select is(public.get_invitation_context(current_setting('test.existing_invitation_id')::uuid)->>'role','admissions','matching confirmed identity receives only its invitation role context');
+select is(public.get_invitation_context(current_setting('test.existing_invitation_id')::uuid)->>'institutionName','Tenant A','matching existing account sees its invited institution label');
+select is(public.accept_invitation_by_identity(current_setting('test.existing_invitation_id')::uuid)->>'status','accepted','existing confirmed account links and accepts atomically');
+select is(public.accept_invitation_by_identity(current_setting('test.existing_invitation_id')::uuid)->>'status','already_used','existing-account invitation cannot be replayed');
+select is((select count(*)::int from public.role_assignments where user_id='10000000-0000-4000-8000-000000000010' and role='admissions' and status='active'),1,'existing-account acceptance grants only the requested role');
 reset role;
+select is((select count(*)::int from public.audit_events where entity_id=current_setting('test.existing_invitation_id')::uuid and action='invitation.acceptance_rejected' and outcome='rejected'),1,'known identity mismatch is audited once without changing the invitation');
+
 select * from finish();
 rollback;

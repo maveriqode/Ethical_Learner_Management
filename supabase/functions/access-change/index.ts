@@ -13,12 +13,48 @@ export default {
 
     if (body.action === "invitation-status") {
       if (!isUuid(body.invitationId)) return Response.json({ error: "invalid_request" }, { status: 400 })
-      const { data, error } = await ctx.supabase.from("invitations")
-        .select("id,status,expires_at").eq("id", body.invitationId).maybeSingle()
+      const { data, error } = await ctx.supabase.rpc("get_invitation_context", { p_invitation_id: body.invitationId })
       if (error || !data) return Response.json({ error: "invitation_not_found" }, { status: 404 })
-      return Response.json({ invitationId: data.id, status: data.status, expiresAt: data.expires_at }, {
+      return Response.json(data, {
         headers: { "Cache-Control": "no-store" },
       })
+    }
+
+    // These reads deliberately use the caller-JWT client. PostgreSQL RLS, not
+    // this presentation layer, decides which tenant rows may be returned.
+    if (body.action === "list-invitations") {
+      const { data, error } = await ctx.supabase.from("invitations")
+        .select("id,institution_id,branch_id,target_email,requested_role,scope_type,status,expires_at,created_at")
+        .order("created_at", { ascending: false }).limit(100)
+      if (error) return Response.json({ error: "access_not_authorized" }, { status: 403 })
+      return Response.json({ invitations: data ?? [] }, { headers: { "Cache-Control": "no-store" } })
+    }
+    if (body.action === "list-memberships") {
+      const { data, error } = await ctx.supabase.from("institution_memberships")
+        .select("id,institution_id,user_id,status,created_at")
+        .order("created_at", { ascending: false }).limit(100)
+      if (error) return Response.json({ error: "access_not_authorized" }, { status: 403 })
+      return Response.json({ memberships: data ?? [] }, { headers: { "Cache-Control": "no-store" } })
+    }
+    if (body.action === "list-branches") {
+      const { data, error } = await ctx.supabase.from("branches")
+        .select("id,institution_id,display_name,status").order("display_name").limit(200)
+      if (error) return Response.json({ error: "access_not_authorized" }, { status: 403 })
+      return Response.json({ branches: data ?? [] }, { headers: { "Cache-Control": "no-store" } })
+    }
+    if (body.action === "list-access-requests") {
+      const { data, error } = await ctx.supabase.from("access_change_requests")
+        .select("id,institution_id,branch_id,membership_id,target_user_id,operation,requested_role,requested_scope_type,requested_branch_id,requested_by,status,created_at,decided_at,decision_reason_code")
+        .order("created_at", { ascending: false }).limit(100)
+      if (error) return Response.json({ error: "access_not_authorized" }, { status: 403 })
+      return Response.json({ requests: data ?? [] }, { headers: { "Cache-Control": "no-store" } })
+    }
+    if (body.action === "list-audit") {
+      const { data, error } = await ctx.supabase.from("audit_events")
+        .select("id,institution_id,branch_id,actor_user_id,action,entity_type,entity_id,outcome,reason_code,occurred_at")
+        .order("occurred_at", { ascending: false }).limit(100)
+      if (error) return Response.json({ error: "access_not_authorized" }, { status: 403 })
+      return Response.json({ events: data ?? [] }, { headers: { "Cache-Control": "no-store" } })
     }
 
     if (body.action === "revoke-invitation") {

@@ -1,12 +1,17 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const url = import.meta.env.VITE_SUPABASE_URL?.trim();
+const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
 
-if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error(
-    "Missing public Supabase configuration. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local.",
-  );
+export const isSupabaseConfigured = Boolean(url && anonKey);
+
+let client: SupabaseClient | undefined;
+export function getSupabaseClient(): SupabaseClient {
+  if (!isSupabaseConfigured || !url || !anonKey) {
+    throw new Error("Authentication is unavailable until the public Supabase URL and anon key are configured.");
+  }
+  client ??= createClient(url, anonKey, {
+    auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true },
+  });
+  return client;
 }
-
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);

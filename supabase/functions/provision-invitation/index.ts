@@ -11,7 +11,8 @@ export default {
     try { body = await req.json() } catch { return json({ error: "invalid_json" }, 400) }
     const { requestId, institutionId, branchId, email, role } = body
     if (!uuid(requestId) || !uuid(institutionId) || (branchId !== null && branchId !== undefined && !uuid(branchId))
-      || typeof email !== "string" || email.length > 254 || !["admissions", "finance", "mentor"].includes(String(role))) {
+      || typeof email !== "string" || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+      || !["admissions", "finance", "mentor"].includes(String(role))) {
       return json({ error: "invalid_request" }, 400)
     }
     const { data: invitationId, error } = await ctx.supabase.rpc("request_invitation", {
@@ -37,8 +38,17 @@ export default {
     }
     const redirectTo = new URL("/accept-invitation", origin)
     redirectTo.searchParams.set("invitation", invitationId)
+    redirectTo.searchParams.set("setup", "1")
     const { data: invited, error: inviteError } = await ctx.supabaseAdmin.auth.admin.inviteUserByEmail(email.trim().toLowerCase(), { redirectTo: redirectTo.toString() })
     if (inviteError || !invited.user) {
+      // Supabase returns a machine-readable email/user-exists error for an
+      // already-confirmed identity. Do not enumerate Auth users. The database
+      // does not trust this error classification: the recipient must later
+      // authenticate and the acceptance RPC independently matches auth.uid()
+      // to auth.users.email.
+      if (["email_exists", "user_already_exists"].includes(inviteError?.code ?? "")) {
+        return json({ invitationId, status: "existing_account_acceptance_required", emailSent: false }, 202)
+      }
       await ctx.supabase.rpc("record_invitation_delivery", {
         p_invitation_id: invitationId, p_target_user_id: null,
         p_delivery_error_code: "provider_unavailable",
@@ -49,6 +59,6 @@ export default {
       p_invitation_id: invitationId, p_target_user_id: invited.user.id, p_delivery_error_code: null,
     })
     if (deliveryError) return json({ error: "delivery_recording_failed" }, 409)
-    return json({ invitationId, status: deliveryState }, 202)
+    return json({ invitationId, status: deliveryState, emailSent: deliveryState === "sent" }, 202)
   }),
 }

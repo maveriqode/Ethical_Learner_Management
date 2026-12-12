@@ -2,9 +2,9 @@
 
 An independent education management system for Ethical Learner. This repository is separate from the public website and its admin panel and uses its own Supabase project.
 
-## Phase 1B status
+## Phase 1B / 1C status
 
-The repository contains a local-only Tenant & Security Foundation migration and authenticated Edge Function boundaries for staff invitations, invitation acceptance, access context, and admin access-change approvals. This is not the complete management system and is not a production-ready onboarding deployment. Student provisioning is intentionally blocked until approved admissions conversion exists. The hosted Supabase project has not been changed. Review [Phase 1B onboarding decision](docs/PHASE_1B_ONBOARDING_DECISION.md), [database architecture](docs/DATABASE_ARCHITECTURE.md), [readiness checklist](docs/PHASE_1B_READINESS.md), and [security notes](docs/SECURITY.md).
+The repository includes the local-only tenant and authorization foundation, a new-user and existing-account invitation acceptance path, sign-in/password recovery, session validation/logout, and an access-management preview backed by caller-JWT Edge Functions and RLS. The second migration and UI have been verified only in the disposable local PostgreSQL/Supabase stack and automated component/security tests. Auth email delivery is provider-dependent; existing confirmed accounts must be notified out of band because no invitation email was sent for them. This remains a foundation, not a complete production management system. Student provisioning is blocked until approved admissions conversion exists. Hosted Supabase and the existing Ethical Learner website/admin have not been changed. Review [Phase 1B onboarding decision](docs/PHASE_1B_ONBOARDING_DECISION.md), [database architecture](docs/DATABASE_ARCHITECTURE.md), [readiness checklist](docs/PHASE_1B_READINESS.md), and [security notes](docs/SECURITY.md).
 
 ## Phase 0 status
 
@@ -31,10 +31,13 @@ Never put a service-role key or other privileged credential in a `VITE_*` variab
 
 - `npm run dev` — local Vite server
 - `npm run build` — TypeScript check and production build
+- `npm test` — local auth form validation, sign-in failure, recovery request, expired-reset and session/logout UI tests
+- `npm run test:edge-security` — static checks for JWT-authenticated Edge handlers and absence of privileged frontend keys
 - `npm run preview` — preview production build
 - `npx supabase start` — starts a disposable local Supabase stack (requires Docker); this repo uses alternate ports to avoid an existing local stack
 - `npx supabase functions serve --env-file supabase/.env.example` — serves the Edge Functions locally with JWT verification enabled by the project config
 - `npm run test:security` — runs the foundation pgTAP policy tests plus a two-connection invitation-acceptance race test against the local stack
+- `npx supabase db lint --schema public,app_private --fail-on warning` — local database lint after migrations are applied
 - `npx supabase stop` — stops only this project's local stack
 
 ## Security baseline
