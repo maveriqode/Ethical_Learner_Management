@@ -71,3 +71,23 @@ New accounts begin with no application role and no tenant access. Invitations li
 ## Open decisions
 
 Before turning this matrix into policies, approve the super-admin break-glass model; institution versus branch scope for admin/admissions/finance; who may approve each workflow and thresholds; support access expectations; role expiry and emergency revocation; and which fields each role may see. See [THREAT_MODEL.md](THREAT_MODEL.md) and [DATA_CLASSIFICATION.md](DATA_CLASSIFICATION.md).
+
+
+## Phase 1A.1 additions: submissions and guardians
+
+| Domain / operation | super_admin | admin | admissions | finance | mentor | student |
+| --- | --- | --- | --- | --- | --- | --- |
+| Assignment submissions and attempts | Break-glass only | Scoped oversight | — | — | Assigned batch read/grade/feedback | Own attempts, files, requests and published reviews only |
+| Deadline/resubmission requests | Break-glass audit | Scoped exception review | — | — | Assigned batch decide within policy | Request own only |
+| Academic appeal | Break-glass audit | Independent scoped reviewer | — | — | Assigned reviewer only when not original grader | Appeal own published result; read own outcome |
+| Guardian relationship/consent | Audited support only | Scoped verify/manage | Admissions verify at intake if assigned | — | No guardian contact/consent by default | Own, and may authorize specific guardian access where legally/operationally valid |
+| Guardian delegated view | No blanket access | Review/revoke within scope | Application-only when assigned | Invoice scope only if explicitly granted | No access unless separately approved and needed | Student's own access remains intact |
+| Identity/accommodation data | Break-glass audited | Minimum designated admin | Intake verification only | — | Only individually granted need-to-know access | Own permitted records |
+| GST/tax configuration | Audited support | Scoped manage after approval | — | Scoped configure/reconcile | — | Own issued invoice tax summary only |
+| Payment gateway configuration | — | Scoped request/approve | — | Scoped request/reconcile | — | — |
+
+A guardian is **not** a seventh application role. A guardian profile/relationship alone grants no access. A current, verified relationship and an explicit, purpose/category-limited, expiring access grant are both required; adult learners require their own authorization unless counsel establishes another lawful basis. The role name set remains exactly the six roles in the baseline.
+
+Students may read their own submission attempts and uploaded files and only published grade reviews. They cannot change server-received timestamps, late flags, attempt numbers, deadline snapshots, score, grader, review publication, workflow state, or another learner's row. Mentors require both the live mentor role/scope and the exact active batch assignment for every operation. No direct browser write to grades, appeals decisions, exception decisions, or assignment policy.
+
+India defaults: INR/paise, UTC storage with Asia/Kolkata default and branch override, E.164 phone numbers with +91 as initial UI default, and payments disabled until an Indian gateway is configured server-side. GST and DPDP treatment are institution-/purpose-specific; see the decision register and classification document.
