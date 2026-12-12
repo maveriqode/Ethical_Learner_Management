@@ -47,14 +47,19 @@ The catalog contains 39 Phase 1A tables plus 21 Phase 1A.1 additions. Assignment
 - [x] Review visible Auth signup/email-confirmation settings, session limitations, visible rate limits, CAPTCHA/leaked-password protection, and URL configuration from owner-provided Dashboard screenshots.
 - [x] Inspect full Auth Providers inventory: Email enabled; Phone, SAML 2.0, Web3 and all listed third-party/custom providers disabled/not configured as reported.
 - [ ] Inspect remaining below-the-fold rate-limit settings (including Web3) and verify production email delivery/provider configuration.
-- [ ] Rehearse trigger behavior, error/fail-open handling, DDL-role reachability, and HTTP PostgREST RPC behavior in a disposable local stack or isolated branch.
+- [ ] Execute the new zero-cost local PostgreSQL event-trigger rehearsal in `docs/LOCAL_SECURITY_REHEARSAL.md`; verify fail-open, fail-closed and success-path assertions. Harness files are committed, but execution evidence is not yet recorded.
+- [ ] Separately verify hosted DDL-role reachability and HTTP PostgREST RPC behavior; local PostgreSQL cannot establish Supabase-hosted routing or platform-role behavior.
 - [ ] Capture and verify a protected backup/restore point before any future hosted migration.
 
 **Read-only result:** No application relations or storage buckets existed in the inspected project. The existing `ensure_rls` event trigger and `rls_auto_enable()` function were not modified. The function's exception handler logs failures without re-raising; treat this as a fail-open risk until isolated testing establishes the exact failure behavior. Dashboard showed automatic table exposure OFF and 0 of 1 functions exposed. Do not infer that database EXECUTE ACLs and Data API exposure are the same control.
 
 No object, grant, trigger, policy, or function was changed during the audit. The project is still **NO-GO for production migrations** until the isolated rehearsal and business/legal gates below are closed.
 
-## 4. Logical migration batches
+## 4. Zero-cost local security rehearsal
+
+A disposable PostgreSQL 17 Docker fixture has been added at `docker-compose.security-rehearsal.yml`, with SQL probes at `supabase/tests/event_trigger_security_rehearsal.sql` and operator instructions at `docs/LOCAL_SECURITY_REHEARSAL.md`. It uses loopback-only networking and tmpfs storage; it does not connect to Supabase or create a hosted branch. The harness deliberately demonstrates the observed swallowed-exception fail-open behavior, a fail-closed control, and the successful RLS-enable path. **Prepared, not yet executed or verified on the owner's machine.**
+
+## 5. Logical migration batches
 
 Use reviewed timestamped migrations generated with the installed Supabase CLI version and confirm its behavior from --help. Each batch is applied/tested on a disposable local stack or isolated Supabase branch first. RLS, privileges and catalog assertions belong in the same migration as each public table.
 
@@ -70,7 +75,7 @@ Use reviewed timestamped migrations generated with the installed Supabase CLI ve
 
 Avoid one giant migration. Respect FK dependency order and avoid circular FKs. Existing organization_change_requests points to approval_workflows; typed subjects point to the workflow. Certificates point to file_records; file_records must not also point back to certificates. Document deferred constraints only if an actual necessity appears.
 
-## 5. RLS and grants gate
+## 6. RLS and grants gate
 
 - [ ] Every table in exposed public has RLS enabled before Data API privileges are granted; no default-open policy.
 - [ ] Grant only required SELECT/INSERT/UPDATE/DELETE operations per table. For UPDATE, define SELECT visibility plus both USING and WITH CHECK; constrain immutable columns with privileges/trusted functions.
@@ -84,7 +89,7 @@ Avoid one giant migration. Respect FK dependency order and avoid circular FKs. E
 - [ ] Review role ownership, postgres/service-role bypass, FORCE RLS behavior and SECURITY DEFINER execution. Default to invoker; any definer has fixed safe search_path, schema-qualified objects, no dynamic SQL, reason, owner review and minimal EXECUTE grants.
 - [ ] Catalog CI check fails if any exposed base table lacks RLS, policy/grant review, or safe view settings.
 
-## 6. Trusted functions and transaction requirements
+## 7. Trusted functions and transaction requirements
 
 Implement Edge Functions or tightly reviewed database functions for:
 
