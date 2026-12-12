@@ -81,7 +81,7 @@ From the Rate Limits screenshot:
 | Anonymous sign-ins | 30 requests/hour/IP |
 | Sign-ups and sign-ins | 30 requests/5 minutes/IP |
 
-The screenshot also showed a Web3 signup/sign-in rate-limit row below the visible section; its exact value was not recorded. Review the full page before production. The email quota is likely restrictive for real onboarding and needs a deliverability/provider plan and an approved quota decision before launch.
+The screenshot also showed a Web3 signup/sign-in rate-limit row below the visible section; its exact value was not recorded. Review the full page before production. The email quota is likely restrictive for real onboarding and needs a deliverability/provider plan and an approved quota decision before launch. The Web3 rate-limit row below the captured viewport remains unverified.
 
 ### Attack protection
 
@@ -130,9 +130,9 @@ Read-only catalog inspection recorded:
 
 ## 6. Outstanding gates before first hosted migration
 
-- [ ] Inspect the full Auth Providers list and determine which providers are enabled.
-- [ ] Review the complete Rate Limits page, including rows below the captured viewport.
-- [ ] Decide open signup versus invitation-only onboarding.
+- [x] Inspect the full Auth Providers list: Email enabled; Phone, SAML 2.0, Web3 and all listed third-party providers disabled; no custom provider reported.
+- [ ] Review the complete Rate Limits page, including the unrecorded Web3 row below the captured viewport.
+- [ ] Owner decision: open signup versus invitation-only onboarding. Recommended: keep account creation separate from application access; grant no role/membership until trusted provisioning.
 - [ ] Configure and test a production email provider; approve email quota and templates.
 - [ ] Decide CAPTCHA and leaked-password protection configuration.
 - [ ] Set production Site URL and exact redirect allow-list when the deployment origin is known.
