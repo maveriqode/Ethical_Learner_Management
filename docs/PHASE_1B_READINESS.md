@@ -19,7 +19,7 @@ The reviewed design proposes 60 application tables. This is a complete target in
 | Notifications, communications and reports | notifications, communication_threads, communication_participants, communication_messages, report_exports |
 | File/audit foundations | file_records, audit_events |
 
-The catalog contains 39 Phase 1A tables plus 20 Phase 1A.1 additions. Assignment attempt files are individual file_records linked by submission_attempt_id; a separate assignment-submission-file join table is not proposed. A new table may be added only through a reviewed design update and explicit RLS/storage design.
+The catalog contains 39 Phase 1A tables plus 21 Phase 1A.1 additions. Assignment attempt files are individual file_records linked by submission_attempt_id; a separate assignment-submission-file join table is not proposed. A new table may be added only through a reviewed design update and explicit RLS/storage design.
 
 ## 2. Required decision/sign-off gates
 
