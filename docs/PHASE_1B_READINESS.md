@@ -37,19 +37,21 @@ The catalog contains 39 Phase 1A tables plus 21 Phase 1A.1 additions. Assignment
 
 ## 3. Live Supabase catalog inspection (read-only prerequisite)
 
-Project ref nqautevgnztparltgcup; reported PostgreSQL 17. A read-only catalog session or authenticated Supabase MCP is required before generating migrations. Record only non-secret catalog facts in the review artifact.
+**Status: read-only inspection completed on 2026-12-13.** See [PHASE_1B_LIVE_SUPABASE_AUDIT.md](PHASE_1B_LIVE_SUPABASE_AUDIT.md) for the full record. Project ref `nqautevgnztparltgcup`, PostgreSQL 17.12, Supabase Dashboard environment marked PRODUCTION.
 
-- [ ] Confirm current engine version, project/ref/environment, branch, schema exposure, Data API settings and extensions.
-- [ ] Inventory existing application tables, views, materialized views, enums/domains, indexes, constraints, grants, RLS enabled/FORCE state and policies; do not assume public is empty.
-- [ ] Inspect public.rls_auto_enable(): exact definition, owner, SECURITY DEFINER flag, fixed search_path, ACL expanded to roles, dependencies, dynamic SQL and privileges.
-- [ ] Inspect event trigger ensure_rls: event type, tag filter, enabled state, target function OID, owner/creator and DDL role reachability.
-- [ ] Confirm whether anon/authenticated EXECUTE grants are required by trigger firing; do not revoke blindly.
-- [ ] Inspect public schema CREATE privileges, table/function ownership and service-role/table-owner RLS bypass implications.
-- [ ] Inventory storage buckets, storage.objects policies, public/private flags, size/MIME restrictions, existing object metadata and any external URL exposure.
-- [ ] Inspect Auth settings relevant to signups, sessions, MFA, email/phone verification, hooks and user deletion/session revocation.
-- [ ] Capture a protected backup/restore point before any future hosted migration. Verify restore procedure in an isolated environment.
+- [x] Confirm project/ref, PostgreSQL version, Data API exposed schemas/tables/functions, automatic exposure setting, extra search path, max rows, and installed extensions.
+- [x] Inventory application relations, public types, indexes, constraints, grants, RLS policies, functions, event triggers, storage buckets/policies, relevant roles and public schema privileges/default ACLs.
+- [x] Inspect `public.rls_auto_enable()`: definition, owner, SECURITY DEFINER flag, search_path, effective ACL, dependencies, dynamic SQL, and exception handling.
+- [x] Inspect `ensure_rls`: event type, tag filter, enabled state, target function, and owner.
+- [x] Inspect public schema CREATE privileges and service-role/table-owner RLS bypass implications.
+- [x] Review visible Auth signup/email-confirmation settings, session limitations, visible rate limits, CAPTCHA/leaked-password protection, and URL configuration from owner-provided Dashboard screenshots.
+- [ ] Inspect full Auth Providers list and remaining below-the-fold rate-limit settings.
+- [ ] Rehearse trigger behavior, error/fail-open handling, DDL-role reachability, and HTTP PostgREST RPC behavior in a disposable local stack or isolated branch.
+- [ ] Capture and verify a protected backup/restore point before any future hosted migration.
 
-No object, grant, trigger, policy or function is to be changed as part of this inspection. The prior supplied facts about the event-trigger function remain unverified until this checklist is completed.
+**Read-only result:** No application relations or storage buckets existed in the inspected project. The existing `ensure_rls` event trigger and `rls_auto_enable()` function were not modified. The function's exception handler logs failures without re-raising; treat this as a fail-open risk until isolated testing establishes the exact failure behavior. Dashboard showed automatic table exposure OFF and 0 of 1 functions exposed. Do not infer that database EXECUTE ACLs and Data API exposure are the same control.
+
+No object, grant, trigger, policy, or function was changed during the audit. The project is still **NO-GO for production migrations** until the isolated rehearsal and business/legal gates below are closed.
 
 ## 4. Logical migration batches
 
