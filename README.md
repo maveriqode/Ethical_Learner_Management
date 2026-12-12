@@ -4,7 +4,7 @@ An independent education management system for Ethical Learner. This repository 
 
 ## Phase 0 status
 
-This commit establishes the React + TypeScript + Vite frontend foundation, security and architecture documentation, environment variable examples, and a Supabase CLI migration scaffold. It does not deploy the app, create database policies, or include credentials.
+The repository includes a responsive management workspace shell, React + TypeScript + Vite frontend foundation, security and architecture documentation, environment variable examples, and a Supabase CLI migration scaffold. The current interface is a navigation/product preview only: it uses no live learner data and does not imply authentication, database policies, or operational workflows are complete.
 
 ## Stack
 
