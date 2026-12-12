@@ -45,7 +45,8 @@ The catalog contains 39 Phase 1A tables plus 21 Phase 1A.1 additions. Assignment
 - [x] Inspect `ensure_rls`: event type, tag filter, enabled state, target function, and owner.
 - [x] Inspect public schema CREATE privileges and service-role/table-owner RLS bypass implications.
 - [x] Review visible Auth signup/email-confirmation settings, session limitations, visible rate limits, CAPTCHA/leaked-password protection, and URL configuration from owner-provided Dashboard screenshots.
-- [ ] Inspect full Auth Providers list and remaining below-the-fold rate-limit settings.
+- [x] Inspect full Auth Providers inventory: Email enabled; Phone, SAML 2.0, Web3 and all listed third-party/custom providers disabled/not configured as reported.
+- [ ] Inspect remaining below-the-fold rate-limit settings and verify production email delivery/provider configuration.
 - [ ] Rehearse trigger behavior, error/fail-open handling, DDL-role reachability, and HTTP PostgREST RPC behavior in a disposable local stack or isolated branch.
 - [ ] Capture and verify a protected backup/restore point before any future hosted migration.
 
