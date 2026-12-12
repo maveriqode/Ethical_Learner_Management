@@ -74,3 +74,8 @@ Uploads go through a trusted flow or a tightly scoped user JWT policy that valid
 ## Open classification decisions
 
 Confirm countries/jurisdictions and age ranges (including minors), consent/guardian model, whether accommodations or identity evidence are actually needed, staff HR data scope, payment provider and permitted references, certificate public fields, exact record retention with counsel/records owner, export approval thresholds, and incident-notification obligations. See [THREAT_MODEL.md](THREAT_MODEL.md).
+# Phase 1B implemented-slice access and handling
+
+The migration includes only minimal institution/branch metadata, user display name, membership/role lifecycle, student display name and status, batch/enrollment/mentor assignment, invitation email, access-change request, provisioning events and audit metadata. It does not collect date of birth, government identity, disability/accommodation, guardian, payment, grade, assignment file, communication content or certificate data. Invitation email and Auth identity are restricted personal data; display names and student/batch links are confidential education records; role/membership and audit records are restricted administrative/security data. Access is scoped by row policies, not only UI. Finance has no student-profile access in this foundation. Raw email is not copied into audit event payloads.
+
+No broad universal retention duration is set. Retention, export, correction, anonymization and backup expiry require the data owner and applicable India counsel to approve per class before production. Audit events should be append-only and access-restricted; production retention/immutability/export controls still require operational approval and backup lifecycle design.

@@ -1,6 +1,6 @@
 # Role and permission matrix
 
-**Status:** Proposed least-privilege capabilities for Phase 1A; not SQL grants or policies. Every permission remains constrained by institution/branch scope, record relationship, workflow state, and data classification. No role grants itself. The authoritative role source is a protected database assignment provisioned by a trusted operation, never raw_user_meta_data.
+**Status:** The full matrix is the approved Phase 1A capability design, not blanket grants. A limited Phase 1B subset is enforced in the local migration; see the implementation boundary addendum at the end. Every permission remains constrained by institution/branch scope, record relationship, workflow state, and data classification. No role grants itself. The authoritative role source is protected database assignments, never raw_user_meta_data.
 
 ## Scope model
 
@@ -91,3 +91,8 @@ A guardian is **not** a seventh application role. A guardian profile/relationshi
 Students may read their own submission attempts and uploaded files and only published grade reviews. They cannot change server-received timestamps, late flags, attempt numbers, deadline snapshots, score, grader, review publication, workflow state, or another learner's row. Mentors require both the live mentor role/scope and the exact active batch assignment for every operation. No direct browser write to grades, appeals decisions, exception decisions, or assignment policy.
 
 India defaults: INR/paise, UTC storage with Asia/Kolkata default and branch override, E.164 phone numbers with +91 as initial UI default, and payments disabled until an Indian gateway is configured server-side. GST and DPDP treatment are institution-/purpose-specific; see the decision register and classification document.
+# Phase 1B implemented boundary
+
+The local migration implements read-only RLS for tenant foundation tables and no authenticated table DML. Writes go through authenticated RPCs with caller-JWT checks. `admin` can request staff invitations and role/membership changes only in assigned institution/branch scope. A distinct in-scope admin decides a role-change request; requester and target are ineligible. Invitations create only admissions, finance or mentor assignments after matched-email acceptance. No RPC can grant `super_admin` or `student`. `finance` has no learner/academic profile access in this slice. A mentor's access is only active assigned batches plus learners with active enrollment in those batches. A student identity is limited to own explicitly linked rows and active institution membership; student onboarding is currently blocked pending admission approval implementation.
+
+The implementation intentionally does not yet provide institution/branch create/modify, break-glass, refund, admission, certificate, guardian or file permissions. Apply the domain-specific rows in the matrix below only after each module's tables and approval process exist; a role label alone never grants broader tenant access.

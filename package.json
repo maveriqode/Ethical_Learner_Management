@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json"
+    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
+    "test:security": "supabase test db supabase/tests/tenant_security_foundation.test.sql && node scripts/test-invitation-concurrency.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
@@ -23,7 +24,9 @@
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
+    "pg": "8.23.1",
     "postcss": "^8.4.49",
+    "supabase": "3.6.0",
     "tailwindcss": "^3.4.17",
     "typescript": "~5.7.2",
     "vite": "^6.0.7"

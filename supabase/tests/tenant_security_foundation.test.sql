@@ -1,0 +1,184 @@
+begin;
+select plan(48);
+
+-- Synthetic identities only. These fixtures live in the disposable local DB and roll back.
+insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+values
+ ('10000000-0000-4000-8000-000000000001','authenticated','authenticated','admin-a@example.test','',now(),'{}','{}',now(),now()),
+ ('10000000-0000-4000-8000-000000000002','authenticated','authenticated','mentor-a@example.test','',now(),'{}','{}',now(),now()),
+ ('10000000-0000-4000-8000-000000000003','authenticated','authenticated','student-a@example.test','',now(),'{}','{}',now(),now()),
+ ('10000000-0000-4000-8000-000000000004','authenticated','authenticated','student-b@example.test','',now(),'{}','{}',now(),now()),
+ ('10000000-0000-4000-8000-000000000005','authenticated','authenticated','branch-admin-a@example.test','',now(),'{}','{}',now(),now()),
+ ('20000000-0000-4000-8000-000000000001','authenticated','authenticated','admin-b@example.test','',now(),'{}','{}',now(),now()),
+ ('30000000-0000-4000-8000-000000000001','authenticated','authenticated','finance-a@example.test','',now(),'{}','{}',now(),now()),
+ ('40000000-0000-4000-8000-000000000001','authenticated','authenticated','outsider@example.test','',now(),'{"role":"super_admin"}','{"app_role":"super_admin"}',now(),now()),
+ ('60000000-0000-4000-8000-000000000001','authenticated','authenticated','invitee@example.test','',null,'{}','{}',now(),now()),
+ ('70000000-0000-4000-8000-000000000001','authenticated','authenticated','revokee@example.test','',null,'{}','{}',now(),now()),
+ ('80000000-0000-4000-8000-000000000001','authenticated','authenticated','expired@example.test','',now(),'{}','{}',now(),now()),
+ ('10000000-0000-4000-8000-000000000008','authenticated','authenticated','unassigned-mentor@example.test','',now(),'{}','{}',now(),now()),
+ ('10000000-0000-4000-8000-000000000009','authenticated','authenticated','admin-a2@example.test','',now(),'{}','{}',now(),now());
+
+insert into public.institutions (id,slug,display_name) values
+ ('aaaaaaaa-0000-4000-8000-000000000001','tenant-a','Tenant A'),
+ ('bbbbbbbb-0000-4000-8000-000000000001','tenant-b','Tenant B');
+insert into public.branches (id,institution_id,slug,display_name) values
+ ('aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-0000-4000-8000-000000000001','a-branch','A Branch'),
+ ('aaaaaaaa-0000-4000-8000-000000000012','aaaaaaaa-0000-4000-8000-000000000001','a-branch-2','A Branch 2'),
+ ('bbbbbbbb-0000-4000-8000-000000000011','bbbbbbbb-0000-4000-8000-000000000001','b-branch','B Branch');
+insert into public.institution_memberships (id,institution_id,user_id,status,invited_at,activated_at) values
+ ('aaaaaaaa-1000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','active',NULL,now()),
+ ('aaaaaaaa-1000-4000-8000-000000000002','aaaaaaaa-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','active',NULL,now()),
+ ('aaaaaaaa-1000-4000-8000-000000000003','aaaaaaaa-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000003','active',NULL,now()),
+ ('aaaaaaaa-1000-4000-8000-000000000004','aaaaaaaa-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000004','active',NULL,now()),
+ ('aaaaaaaa-1000-4000-8000-000000000005','aaaaaaaa-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000005','active',NULL,now()),
+ ('bbbbbbbb-1000-4000-8000-000000000001','bbbbbbbb-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','active',NULL,now()),
+ ('aaaaaaaa-1000-4000-8000-000000000006','aaaaaaaa-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','active',NULL,now()),
+ ('aaaaaaaa-1000-4000-8000-000000000007','aaaaaaaa-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000008','active',NULL,now()),
+ ('aaaaaaaa-1000-4000-8000-000000000008','aaaaaaaa-0000-4000-8000-000000000001','80000000-0000-4000-8000-000000000001','invited',now(),NULL),
+ ('aaaaaaaa-1000-4000-8000-000000000009','aaaaaaaa-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000009','active',NULL,now());
+insert into public.branch_memberships (institution_id,branch_id,institution_membership_id,user_id,status,activated_at) values
+ ('aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-1000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','active',now());
+insert into public.branch_memberships (institution_id,branch_id,institution_membership_id,user_id,status,activated_at) values
+ ('aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-1000-4000-8000-000000000005','10000000-0000-4000-8000-000000000005','active',now());
+insert into public.branch_memberships (institution_id,branch_id,institution_membership_id,user_id,status,activated_at) values
+ ('aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-1000-4000-8000-000000000007','10000000-0000-4000-8000-000000000008','active',now());
+insert into public.role_assignments (user_id,role,scope_type,institution_id,institution_membership_id) values
+ ('10000000-0000-4000-8000-000000000001','admin','institution','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-1000-4000-8000-000000000001'),
+ ('10000000-0000-4000-8000-000000000009','admin','institution','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-1000-4000-8000-000000000009'),
+ ('20000000-0000-4000-8000-000000000001','admin','institution','bbbbbbbb-0000-4000-8000-000000000001','bbbbbbbb-1000-4000-8000-000000000001'),
+ ('30000000-0000-4000-8000-000000000001','finance','institution','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-1000-4000-8000-000000000006');
+insert into public.role_assignments (user_id,role,scope_type,institution_id,branch_id,institution_membership_id) values
+ ('10000000-0000-4000-8000-000000000005','admin','branch','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-1000-4000-8000-000000000005'),
+ ('10000000-0000-4000-8000-000000000008','mentor','branch','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-1000-4000-8000-000000000007');
+insert into public.role_assignments (user_id,role,scope_type,institution_id,branch_id,institution_membership_id) values
+ ('10000000-0000-4000-8000-000000000002','mentor','branch','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-1000-4000-8000-000000000002');
+insert into public.student_profiles (id,institution_id,branch_id,user_id,display_name) values
+ ('aaaaaaaa-2000-4000-8000-000000000003','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000003','Student A'),
+ ('aaaaaaaa-2000-4000-8000-000000000004','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000004','Student B');
+update public.student_profiles set branch_id='aaaaaaaa-0000-4000-8000-000000000012' where id='aaaaaaaa-2000-4000-8000-000000000004';
+insert into public.student_profiles (id,institution_id,branch_id,display_name) values
+ ('bbbbbbbb-2000-4000-8000-000000000001','bbbbbbbb-0000-4000-8000-000000000001','bbbbbbbb-0000-4000-8000-000000000011','Tenant B Student');
+insert into public.batches (id,institution_id,branch_id,code,display_name) values
+ ('aaaaaaaa-3000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','assigned','Assigned'),
+ ('aaaaaaaa-3000-4000-8000-000000000002','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','unassigned','Unassigned');
+insert into public.enrollments (institution_id,branch_id,batch_id,student_profile_id) values
+ ('aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-3000-4000-8000-000000000001','aaaaaaaa-2000-4000-8000-000000000003'),
+ ('aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-3000-4000-8000-000000000002','aaaaaaaa-2000-4000-8000-000000000004');
+insert into public.mentor_assignments (institution_id,branch_id,batch_id,mentor_user_id) values
+ ('aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-3000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
+insert into public.invitations (id,request_id,institution_id,scope_type,target_email,requested_role,requested_by,target_user_id,membership_id,status,sent_at,expires_at) values
+ ('88888888-0000-4000-8000-000000000001','88888888-0000-4000-8000-000000000011','aaaaaaaa-0000-4000-8000-000000000001','institution','expired@example.test','admissions','10000000-0000-4000-8000-000000000001','80000000-0000-4000-8000-000000000001','aaaaaaaa-1000-4000-8000-000000000008','sent',now(),now()-interval '1 minute');
+
+select ok((select relrowsecurity from pg_class where oid='public.institutions'::regclass), 'tenant table has RLS');
+select ok((select relrowsecurity from pg_class where oid='public.audit_events'::regclass), 'audit table has RLS');
+select is((select count(*)::int from pg_class where relnamespace='public'::regnamespace and relkind in ('r','p') and relname = any(array['institutions','branches','user_profiles','institution_memberships','branch_memberships','role_assignments','student_profiles','batches','enrollments','mentor_assignments','invitations','access_change_requests','provisioning_events','audit_events']) and relrowsecurity),14,'every foundation table has RLS enabled');
+select ok(not has_table_privilege('anon','public.institutions','select'), 'anon has no application table access');
+select ok(not has_table_privilege('authenticated','public.institutions','insert') and not has_table_privilege('authenticated','public.institutions','update') and not has_table_privilege('authenticated','public.institutions','delete'),'authenticated clients have no direct table mutations');
+select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','app_private') and p.prosecdef and p.proname = any(array['actor_has_active_membership','actor_has_role','actor_can_access_batch','actor_can_access_student','actor_can_access_membership','actor_can_access_invitation','actor_can_access_change_request','request_invitation','record_invitation_delivery','accept_invitation','revoke_invitation','request_access_change','decide_access_change']) and p.proconfig @> ARRAY['search_path=pg_catalog, pg_temp']),13,'every SECURITY DEFINER function has a fixed safe search_path');
+select ok(not has_function_privilege('anon','public.request_invitation(uuid,uuid,uuid,text,public.app_role)'::regprocedure,'execute') and has_function_privilege('authenticated','public.request_invitation(uuid,uuid,uuid,text,public.app_role)'::regprocedure,'execute'),'RPC execution is restricted to authenticated callers');
+
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select is((select count(*)::int from public.institutions),1,'institution admin sees only own tenant');
+select is((select count(*)::int from public.student_profiles),2,'institution admin sees scoped learner records');
+select is((select count(*)::int from public.institution_memberships),9,'tenant admin cannot read another tenant memberships');
+
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000005","role":"authenticated"}',true);
+select is((select count(*)::int from public.branches),1,'branch administrator sees only its assigned branch');
+select is((select count(*)::int from public.student_profiles),1,'branch administrator sees only assigned branch learners');
+
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select is((select count(*)::int from public.batches),1,'mentor sees assigned batch only');
+select is((select count(*)::int from public.student_profiles),1,'mentor sees learners in assigned batch only');
+select is((select count(*)::int from public.enrollments),1,'mentor sees assigned batch enrollments only');
+
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000008","role":"authenticated"}',true);
+select is((select count(*)::int from public.batches),0,'mentor without an active batch assignment sees no batches');
+
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+select is((select count(*)::int from public.student_profiles),1,'student sees own profile only');
+select is((select count(*)::int from public.enrollments),1,'student sees own enrollment only');
+select is((select count(*)::int from public.audit_events),0,'student cannot read audit log');
+
+reset role;
+update public.institution_memberships set status='suspended',suspended_at=now() where user_id='10000000-0000-4000-8000-000000000003';
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+select is((select count(*)::int from public.student_profiles),0,'suspended membership loses student profile access');
+reset role;
+update public.institution_memberships set status='active',suspended_at=NULL where user_id='10000000-0000-4000-8000-000000000003';
+update public.institution_memberships set status='revoked',revoked_at=now() where user_id='10000000-0000-4000-8000-000000000004';
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000004","role":"authenticated"}',true);
+select is((select count(*)::int from public.student_profiles),0,'revoked membership loses student profile access');
+
+select set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select is((select count(*)::int from public.student_profiles),0,'finance role cannot read learner profiles by default');
+select is((select count(*)::int from public.institutions),1,'finance actor is tenant scoped');
+
+select set_config('request.jwt.claims','{"sub":"40000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select is((select count(*)::int from public.institutions),0,'authenticated user without membership sees no tenant rows');
+select is((select count(*)::int from public.role_assignments),0,'user-editable role metadata cannot grant application roles');
+
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select throws_ok(
+  $$select public.request_access_change('90000000-0000-4000-8000-000000000003','aaaaaaaa-1000-4000-8000-000000000003','grant_role','super_admin'::public.app_role,'institution',null)$$,
+  '42501','role or scope requires a separate approved workflow','institution admins cannot grant platform roles'
+);
+select throws_ok(
+  $$select public.request_access_change('90000000-0000-4000-8000-000000000004','aaaaaaaa-1000-4000-8000-000000000001','grant_role','mentor'::public.app_role,'institution',null)$$,
+  '42501','self or unknown membership changes are prohibited','users cannot change their own role or membership'
+);
+select throws_ok(
+  $$select public.request_invitation('90000000-0000-4000-8000-000000000006','aaaaaaaa-0000-4000-8000-000000000001',null,'badmentor@example.test','mentor'::public.app_role)$$,
+  '42501','mentor invitations require a branch scope','mentor invitations require explicit branch scope'
+);
+select set_config('test.change_request_id',public.request_access_change('90000000-0000-4000-8000-000000000005','aaaaaaaa-1000-4000-8000-000000000006','grant_role','admissions'::public.app_role,'institution',null)::text,true);
+select ok(length(current_setting('test.change_request_id'))=36,'authorized administrator creates role-change request');
+select throws_ok(
+  $$select public.decide_access_change(current_setting('test.change_request_id')::uuid,true,'approved')$$,
+  '42501','requester and target cannot approve','requester cannot approve their own role change'
+);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000009","role":"authenticated"}',true);
+select is(public.decide_access_change(current_setting('test.change_request_id')::uuid,true,'approved'),'applied','independent in-scope admin approves role grant');
+select is((select count(*)::int from public.role_assignments where user_id='30000000-0000-4000-8000-000000000001' and role='admissions' and status='active'),1,'approved role change becomes active');
+select is((select count(*)::int from public.audit_events where entity_id=current_setting('test.change_request_id')::uuid and action='access_change.applied'),1,'role change approval is audited');
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select set_config('test.invitation_id', public.request_invitation('90000000-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000001',null,'invitee@example.test','admissions')::text,true);
+select ok(length(current_setting('test.invitation_id'))=36,'authorized admin creates an invitation');
+select is(public.record_invitation_delivery(current_setting('test.invitation_id')::uuid,'60000000-0000-4000-8000-000000000001',null),'sent','delivery records unconfirmed Auth identity as pending');
+reset role;
+update auth.users set email='mismatch@example.test',email_confirmed_at=now() where id='60000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"60000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select throws_ok(
+  $$select public.accept_invitation(current_setting('test.invitation_id')::uuid)$$,
+  '42501','authenticated identity does not match the invitation','mismatched confirmed email cannot accept invitation'
+);
+reset role;
+update auth.users set email='invitee@example.test' where id='60000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"60000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select is(public.accept_invitation(current_setting('test.invitation_id')::uuid)->>'status','accepted','confirmed matching invitee accepts once');
+select is((select count(*)::int from public.role_assignments where user_id='60000000-0000-4000-8000-000000000001' and role='admissions' and status='active'),1,'acceptance activates only the invited role');
+select is(public.accept_invitation(current_setting('test.invitation_id')::uuid)->>'status','already_used','accepted invitation cannot be replayed');
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select is((select count(*)::int from public.audit_events where entity_id=current_setting('test.invitation_id')::uuid and action='invitation.accepted'),1,'invitation acceptance is audited');
+
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select set_config('test.revoked_invitation_id',public.request_invitation('90000000-0000-4000-8000-000000000002','aaaaaaaa-0000-4000-8000-000000000001',null,'revokee@example.test','admissions')::text,true);
+select is(public.record_invitation_delivery(current_setting('test.revoked_invitation_id')::uuid,'70000000-0000-4000-8000-000000000001',null),'sent','second invitation delivery is pending acceptance');
+select is(public.accept_invitation(current_setting('test.revoked_invitation_id')::uuid)->>'status','rejected','unrelated authenticated user cannot accept another user invitation');
+select is(public.revoke_invitation(current_setting('test.revoked_invitation_id')::uuid,'operator_cancelled'::text),'revoked','authorized admin revokes unused invitation');
+select is((select status from public.invitations where id=current_setting('test.revoked_invitation_id')::uuid),'revoked','revoked invitation cannot be reused');
+select is((select count(*)::int from public.audit_events where entity_id=current_setting('test.revoked_invitation_id')::uuid and action='invitation.revoked'),1,'invitation revocation is audited');
+select set_config('request.jwt.claims','{"sub":"70000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select is(public.accept_invitation(current_setting('test.revoked_invitation_id')::uuid)->>'status','revoked','revoked invitation acceptance is rejected');
+
+select set_config('request.jwt.claims','{"sub":"80000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select is(public.accept_invitation('88888888-0000-4000-8000-000000000001')->>'status','expired','expired invitation acceptance is rejected');
+select is((select status from public.institution_memberships where id='aaaaaaaa-1000-4000-8000-000000000008'),'revoked','expired invitation revokes pending membership');
+
+reset role;
+select * from finish();
+rollback;

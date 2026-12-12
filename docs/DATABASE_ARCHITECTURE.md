@@ -1,6 +1,6 @@
 # Database architecture and authorization design
 
-**Status:** Phase 1A proposal only. No schema, policies, grants, or functions in this document have been applied to Supabase.  
+**Status:** Phase 1A product schema remains proposed; the limited Phase 1B tenant/security slice described below exists only as a migration in this repository and a disposable local database. No application objects have been applied to hosted Supabase.
 **System:** Ethical Learner Management OS, independent project nqautevgnztparltgcup. Never share the public website/admin database or credentials.
 
 ## 1. Design goals and boundaries
@@ -47,15 +47,7 @@ Policy review rules:
 
 ### Helper functions and SECURITY DEFINER
 
-Avoid helpers when a policy can safely use direct, indexed predicates. If policy logic needs an authoritative role lookup that would otherwise recurse through RLS on role_assignments, the only proposed SECURITY DEFINER helper is a boolean app_private.actor_has_role(institution_id, branch_id, allowed_roles) that:
-
-- derives the actor only from auth.uid() (no caller-supplied user id);
-- reads only the minimum role-assignment columns and returns only a boolean;
-- uses no dynamic SQL, has a fixed safe search_path = pg_catalog, auth, and schema-qualifies application objects;
-- is owned by a tightly controlled database role, has EXECUTE revoked from PUBLIC, anon, and service_role, and is granted only to authenticated if needed by policies;
-- is tested for null, inactive, expired, platform-scope, institution-scope, branch-scope, and cross-tenant cases.
-
-This helper is a proposal, not an implementation. Reconsider if a non-definer design avoids recursive RLS without exposing role rows or creating unsafe JWT staleness. Any future SECURITY DEFINER routine requires a written necessity, fixed safe search path, minimal return surface, explicit grants, and a dedicated security review.
+Avoid helpers where direct, indexed policy predicates are safe. The Phase 1B migration includes boolean `app_private` authorization helpers because querying the protected membership, role, mentor-assignment and enrollment tables from policies would otherwise recurse. They derive identity from `auth.uid()`, expose no caller-selected subject ID, use no dynamic SQL, schema-qualify application objects, and fix `search_path` to `pg_catalog, pg_temp`. The migration revokes default PUBLIC/anon/authenticated execution before granting only the authenticated execution needed by policies; the schema is not in the PostgREST exposed-schema list. Public mutation functions have narrower authenticated grants. They are a documented implementation choice for this slice, still subject to catalog/ownership review before hosted use. Any new SECURITY DEFINER routine requires a written necessity, safe search path, minimal return surface, explicit grants, and dedicated security review.
 
 ## 4. Existing public.rls_auto_enable() and ensure_rls — live audit
 
@@ -76,6 +68,28 @@ Observed facts:
 Regardless of whether the event trigger is retained, every migration must explicitly enable RLS on each exposed application table, create reviewed policies, apply least-privilege grants, and run catalog assertions. The trigger is not a substitute for migration checks, correct policies, FORCE RLS review, or protection against owner/service-role bypass.
 
 ## 5. Trusted server operations
+
+## 6. Phase 1B Tenant & Security Foundation implementation slice
+
+The local-only migration `supabase/migrations/20261212203302_tenant_security_foundation.sql` implements a limited foundation slice, not the full 60-table product schema: `institutions`, `branches`, `user_profiles`, `institution_memberships`, `branch_memberships`, `role_assignments`, `student_profiles`, `batches`, `enrollments`, `mentor_assignments`, `invitations`, `access_change_requests`, `provisioning_events`, and `audit_events`. The migration is un-applied to hosted Supabase. Dependency order and complete columns/keys/indexes are in `ENTITY_RELATIONSHIP_DESIGN.md` under “Phase 1B implemented slice”; other module tables remain proposed.
+
+All slice tables have RLS enabled before the authenticated SELECT grant. There are no direct browser DML grants. Policies and boolean helpers derive identity from `auth.uid()`, active membership/role rows, tenant foreign keys, and exact mentor assignment/enrollment. Finance sees tenant/institution metadata but receives no learner-profile, enrollment, or academic access in this foundation. Students see only own rows where explicitly granted; no student provisioning exists yet. These are defense-in-depth restrictions; course, finance, guardian, communications and file policies are not implemented until their tables exist.
+
+`app_private` helpers are `SECURITY DEFINER` only to make non-recursive authoritative membership/assignment lookups from RLS possible. They use `SET search_path = pg_catalog, pg_temp`, schema-qualified objects, no dynamic SQL, derive the actor from `auth.uid()`, and return booleans. The public mutation RPCs `request_invitation`, `record_invitation_delivery`, `accept_invitation`, `revoke_invitation`, `request_access_change`, and `decide_access_change` are narrow transactional boundaries with fixed search paths, explicit PUBLIC/anon revokes, authenticated-only execution, and audited state transitions. `get_current_access_context` is SECURITY INVOKER. Reassess ownership, grants and PostgREST reachability in the local catalog test and before any hosted migration. Avoid adding Definer functions for convenience.
+
+Onboarding is invitation-only; see `PHASE_1B_ONBOARDING_DECISION.md`. Public signup is disabled only in local Supabase config. A student invitation is rejected until admissions approval and student-profile provisioning ship. Unused invitations can be revoked through the audited admin RPC. The Auth Admin call is a saga outside the SQL transaction; delivery failure is persisted and requires an operator-reviewed retry/cancel procedure. The server derives authorization from the caller JWT and database; its privileged Auth client remains runtime-only. There is no privileged browser credential.
+
+### Operations intentionally deferred
+
+The first slice has no institution/branch creation workflow, student admission workflow, super-admin self-service provisioning, break-glass implementation, storage bucket, or financial tables. Institution and bootstrap creation require a controlled operator runbook with dual control. Role changes are requested by an authorized admin and decided by a different in-scope admin; requester/target cannot decide. `super_admin` and `student` roles are excluded from these RPCs. Super-admin dual control, emergency access expiration/review, and session revocation need a separate operational mechanism before production. Refund thresholds, admission approvals, certificate approvals/revocations and student-specific consent workflows remain gated on their domain tables and institutional decisions.
+
+Local checks and known gaps are tracked in `PHASE_1B_READINESS.md`; no hosted SQL, Auth setting, grant, trigger, function or bucket has been changed.
+
+### Migration and rollback procedure
+
+For local rehearsal, run `npx supabase start`, then `npx supabase db reset` to recreate only this worktree's disposable local database and apply its ordered migrations. This command deletes local database contents; do not use it against a remote target. Run `npm run test:security`, `npx supabase db lint --schema public,app_private --fail-on warning`, and `npx supabase config validate`. Stop this local stack with `npx supabase stop`.
+
+No production migration or down-migration is approved. Before a later hosted rollout, confirm target project/ref, capture and restore-test a protected backup, review the migration and catalog differences, and require explicit release approval. Prefer a forward corrective migration. If rollback is required before meaningful writes, restore the verified pre-migration backup through the approved operator procedure; do not drop tenant data or event history as a shortcut. After live writes, a rollback plan must account for data written under the new model and cannot be assumed safe from a schema-down script alone.
 
 Use authenticated Edge Functions or another controlled server runtime for:
 
