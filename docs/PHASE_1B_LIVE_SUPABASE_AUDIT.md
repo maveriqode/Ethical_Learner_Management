@@ -141,7 +141,17 @@ Read-only catalog inspection recorded:
 - [ ] Close the existing Phase 1B business/legal sign-offs: DPDP counsel review, child/guardian model, retention schedule, finance/GST approval, payment provider, branch/role scopes, workflow approvals, certificate verification, and first migration scope.
 - [ ] Generate and test migrations locally or in an isolated branch; run Supabase Security and Performance Advisors and role-context positive/negative RLS tests before any production apply.
 
-## 7. Release decision
+## 7. Zero-cost local security rehearsal prepared
+
+A disposable PostgreSQL 17 Docker fixture has been committed for local-only testing:
+
+- `docker-compose.security-rehearsal.yml` binds only to `127.0.0.1:55432` and stores its database in tmpfs.
+- `supabase/tests/event_trigger_security_rehearsal.sql` checks a swallowed-error fail-open reproduction, a propagated-error fail-closed control, and the successful RLS-enable path.
+- `docs/LOCAL_SECURITY_REHEARSAL.md` contains Windows PowerShell run instructions and safety boundaries.
+
+This is a plain PostgreSQL fixture, not a complete Supabase local stack. It does not establish hosted PostgREST RPC reachability or the exact hosted migration-role behavior. The harness is **prepared but not executed** because this session cannot run Docker on the owner's machine. No paid branch or hosted database change was made.
+
+## 8. Release decision
 
 **NO-GO for production application migrations and public user onboarding at this time.**
 
