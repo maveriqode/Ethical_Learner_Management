@@ -4,7 +4,7 @@
 
 ## 1. Table inventory for Phase 1B
 
-The reviewed design proposes 59 application tables. This is a complete target inventory for design review, not a claim that all tables are user-approved or must be created in one release. Confirm the inventory and first-slice scope against PHASE_1A_DECISION_REGISTER.md before creating any migration.
+The reviewed design proposes 60 application tables. This is a complete target inventory for design review, not a claim that all tables are user-approved or must be created in one release. Confirm the inventory and first-slice scope against PHASE_1A_DECISION_REGISTER.md before creating any migration.
 
 | Domain | Proposed tables |
 | --- | --- |
@@ -12,7 +12,7 @@ The reviewed design proposes 59 application tables. This is a complete target in
 | Admissions | prospects, admission_applications, admission_events |
 | Courses and enrollment | courses, batches, enrollments, mentor_assignments |
 | Attendance and assessment | attendance_sessions, attendance_records, assignments, assessments, assessment_results, assignment_submissions, assignment_submission_attempts, assignment_requests, assignment_reviews, academic_appeals |
-| Guardian/minor/privacy | guardian_profiles, student_guardians, guardian_verifications, student_age_assessments, student_consents, student_consent_events, guardian_access_grants, student_identity_checks, student_accommodations, student_sensitive_access_grants |
+| Guardian/minor/privacy | guardian_profiles, student_guardians, guardian_verifications, student_age_assessments, student_consents, student_consent_events, guardian_access_grants, student_sensitive_identity, student_identity_checks, student_accommodations, student_sensitive_access_grants |
 | Live classes | live_classes |
 | Finance, tax and payments | fee_plans, invoices, invoice_lines, payment_transactions, refund_requests, institution_tax_registrations, invoice_tax_lines, payment_provider_configs |
 | Workflows/certificates | approval_workflows, approval_steps, approval_policies, organization_change_requests, role_change_requests, certificate_templates, certificate_requests, certificates |
@@ -149,3 +149,12 @@ Run in isolated PostgreSQL 17/Supabase local stack and staging branch before rel
 ## 10. Phase 1B go/no-go
 
 **Not ready for production migrations yet.** The design now has the missing submission/guardian/India/tax/payment structures, but Phase 1B remains blocked until: owner approvals in the decision register; India legal/privacy, GST and records-retention sign-off; gateway choice/configuration (or an explicit no-payment first slice); live read-only Supabase catalog inspection including public.rls_auto_enable()/ensure_rls; and a staged RLS/storage test plan. Design-only work can proceed on migration drafts after these decisions; no hosted SQL or deployment until all gates are green.
+
+
+## 8. Cross-document consistency audit
+
+The five Phase 1A design documents were reviewed against the ER catalog and this inventory. The six role labels remain exactly `super_admin`, `admin`, `admissions`, `finance`, `mentor`, and `student`; guardian is a relationship/identity, never a seventh role. Authorization scopes are consistent: institution membership is tenant boundary, branch membership narrows staff scope, mentors require an active exact-batch assignment, students are own-record only, and guardian access requires verified relationship plus active exact data-scope grant. Finance tables and files remain finance/admin scoped, with student access limited to own issued billing records.
+
+The catalog inventory contains 60 proposed application tables, including `student_sensitive_identity`; Supabase-managed `auth` and `storage` objects are not application tables. Assignment files attach to immutable submission attempts through `file_records`; certificate files are referenced from the certificate row to avoid a cyclic parent pointer. Storage buckets are private and named in DATA_CLASSIFICATION.md and each file record has one authorized parent. Approval workflow types and role capabilities cover admissions, refunds, certificates, role changes, organization changes and academic appeals; workflow writes are trusted-server only. Every tenant child reference must use a declared composite candidate key in the identical column order. Nullable branch columns are never accepted as proof of branch equality; tenant operational approvals require branch scope. No DDL or migration has been generated/applied.
+
+Known circular dependency: typed approval request rows and `approval_workflows` reference each other. Phase 1B must choose and document an atomic insert strategy (deferred constraint or create workflow then attach typed request in one trusted transaction) before SQL is authored. The isolated `student_sensitive_identity` table stays absent from ordinary student profile queries and only exists if approved as necessary. Consent, exact DOB, accommodations, GST behavior and retention require policy/legal review; schema defaults do not settle those rules.
