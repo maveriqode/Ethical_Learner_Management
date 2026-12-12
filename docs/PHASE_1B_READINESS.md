@@ -47,17 +47,17 @@ The catalog contains 39 Phase 1A tables plus 21 Phase 1A.1 additions. Assignment
 - [x] Review visible Auth signup/email-confirmation settings, session limitations, visible rate limits, CAPTCHA/leaked-password protection, and URL configuration from owner-provided Dashboard screenshots.
 - [x] Inspect full Auth Providers inventory: Email enabled; Phone, SAML 2.0, Web3 and all listed third-party/custom providers disabled/not configured as reported.
 - [ ] Inspect remaining below-the-fold rate-limit settings (including Web3) and verify production email delivery/provider configuration.
-- [ ] Execute the new zero-cost local PostgreSQL event-trigger rehearsal in `docs/LOCAL_SECURITY_REHEARSAL.md`; verify fail-open, fail-closed and success-path assertions. Harness files are committed, but execution evidence is not yet recorded.
-- [ ] Separately verify hosted DDL-role reachability and HTTP PostgREST RPC behavior; local PostgreSQL cannot establish Supabase-hosted routing or platform-role behavior.
+- [ ] Optional diagnostic only: run the local PostgreSQL event-trigger rehearsal in `docs/LOCAL_SECURITY_REHEARSAL.md`. This is not a prerequisite for application development or the first migration because every migration will explicitly enable RLS and assert the result.
+- [ ] Review hosted DDL-role reachability and HTTP PostgREST RPC behavior only if a future change to the existing event trigger/function is proposed. No trigger/ACL change is currently planned.
 - [ ] Capture and verify a protected backup/restore point before any future hosted migration.
 
 **Read-only result:** No application relations or storage buckets existed in the inspected project. The existing `ensure_rls` event trigger and `rls_auto_enable()` function were not modified. The function's exception handler logs failures without re-raising; treat this as a fail-open risk until isolated testing establishes the exact failure behavior. Dashboard showed automatic table exposure OFF and 0 of 1 functions exposed. Do not infer that database EXECUTE ACLs and Data API exposure are the same control.
 
-No object, grant, trigger, policy, or function was changed during the audit. The project is still **NO-GO for production migrations** until the isolated rehearsal and business/legal gates below are closed.
+No object, grant, trigger, policy, or function was changed during the audit. The project remains **NO-GO for hosted production migrations** until the owner and legal/business gates below are closed. The optional local rehearsal is not a blocker. Application-shell development, migration drafting, and local schema/policy tests may proceed without changing the hosted project.
 
 ## 4. Zero-cost local security rehearsal
 
-A disposable PostgreSQL 17 Docker fixture has been added at `docker-compose.security-rehearsal.yml`, with SQL probes at `supabase/tests/event_trigger_security_rehearsal.sql` and operator instructions at `docs/LOCAL_SECURITY_REHEARSAL.md`. It uses loopback-only networking and tmpfs storage; it does not connect to Supabase or create a hosted branch. The harness deliberately demonstrates the observed swallowed-exception fail-open behavior, a fail-closed control, and the successful RLS-enable path. **Prepared, not yet executed or verified on the owner's machine.**
+A disposable PostgreSQL 17 Docker fixture is available at `docker-compose.security-rehearsal.yml`, with SQL probes at `supabase/tests/event_trigger_security_rehearsal.sql`. It is an optional diagnostic for the existing managed event trigger, not a required project milestone. It is intentionally not run as part of the normal build path. Regardless of trigger behavior, each application migration must explicitly enable RLS on every public application table, create reviewed policies, apply least-privilege grants, and run catalog assertions.
 
 ## 5. Logical migration batches
 
@@ -156,7 +156,7 @@ Run in isolated PostgreSQL 17/Supabase local stack and staging branch before rel
 
 ## 10. Phase 1B go/no-go
 
-**Not ready for production migrations yet.** The design now has the missing submission/guardian/India/tax/payment structures, but Phase 1B remains blocked until: owner approvals in the decision register; India legal/privacy, GST and records-retention sign-off; gateway choice/configuration (or an explicit no-payment first slice); live read-only Supabase catalog inspection including public.rls_auto_enable()/ensure_rls; and a staged RLS/storage test plan. Design-only work can proceed on migration drafts after these decisions; no hosted SQL or deployment until all gates are green.
+**Not ready for hosted production migrations yet.** The design now has the submission/guardian/India/tax/payment structures. Hosted schema changes remain gated on the applicable owner approvals; India legal/privacy, GST and records-retention sign-off for affected domains; an explicit first-slice scope (including whether finance/payments are excluded); the completed read-only catalog audit; and a staged RLS/storage test plan. The local event-trigger rehearsal is optional and is not a gate. Frontend shell work, local schema drafting, and isolated authorization tests can proceed; no hosted SQL or deployment until the relevant gates are approved.
 
 
 ## 8. Cross-document consistency audit
