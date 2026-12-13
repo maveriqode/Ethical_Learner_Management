@@ -144,6 +144,9 @@ BEGIN
   IF v_row.verification_status<>'pending' THEN
     RAISE EXCEPTION 'guardian_relationship_not_pending' USING ERRCODE='55000';
   END IF;
+  IF length(btrim(COALESCE(p_verification_reference,v_row.verification_reference,'')))=0 THEN
+    RAISE EXCEPTION 'guardian_verification_reference_required' USING ERRCODE='22023';
+  END IF;
   UPDATE public.guardian_relationships
   SET verification_status='verified',verified_by=auth.uid(),verified_at=statement_timestamp(),
       verification_reference=COALESCE(NULLIF(btrim(p_verification_reference),''),verification_reference),
@@ -181,9 +184,13 @@ BEGIN
      OR p_subject_basis NOT IN ('child','adult_with_lawful_guardian')
      OR p_consent_method NOT IN ('signed_form','in_person','verified_digital')
      OR length(btrim(COALESCE(p_notice_version,''))) NOT BETWEEN 1 AND 80
+     OR length(btrim(COALESCE(p_evidence_reference,'')))=0
      OR (p_expires_at IS NOT NULL AND p_expires_at<=statement_timestamp()) THEN
     RAISE EXCEPTION 'guardian_consent_input_invalid' USING ERRCODE='22023';
   END IF;
+  UPDATE public.guardian_consent_records SET status='expired'
+  WHERE guardian_relationship_id=p_relationship_id AND purpose_code=p_purpose_code
+    AND status='granted' AND expires_at IS NOT NULL AND expires_at<=statement_timestamp();
   INSERT INTO public.guardian_consent_records(
     institution_id,branch_id,student_profile_id,guardian_relationship_id,purpose_code,
     subject_basis,notice_version,consent_method,evidence_reference,expires_at,recorded_by
