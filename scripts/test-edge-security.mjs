@@ -44,6 +44,10 @@ for (const handler of handlers) {
     assert.ok(source.includes('ctx.supabaseAdmin.rpc("complete_staging_user_first_login"'), "only the authenticated first-login handler may activate the pending role");
     assert.ok(source.includes("must_change_password !== true"), "first-login completion must check trusted app metadata");
     assert.ok(source.includes("password: body.password"), "first-login completion must set a user-chosen password server-side");
+  } else if (handler.name === "provision-invitation") {
+    assert.match(source, /withSupabase\(\{\s*auth:\s*["']user["']\s*\}/, "disabled invitation endpoint must still require a user JWT");
+    assert.ok(source.includes("invitation_onboarding_disabled"), "legacy staff invitation creation must be disabled");
+    assert.ok(!source.includes("inviteUserByEmail"), "disabled staff invitation endpoint must never send email");
   } else {
     assert.match(source, /withSupabase\(\{\s*auth:\s*["']user["']\s*\}/, `${handler.name} must require a verified user JWT`);
     assert.match(source, /ctx\.supabase\.rpc|ctx\.supabase\.from/, `${handler.name} must use the caller-context client for database authorization`);
