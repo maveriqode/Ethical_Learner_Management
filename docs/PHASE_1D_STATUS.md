@@ -44,7 +44,7 @@
 
 ## Still not complete
 
-- Parent/guardian onboarding and consent workflow, self-service application submission and bulk student import; the current student path is admin-invitation plus approved application conversion.
+- Guardian self-service onboarding, identity-proof verification integration, legal review of age/lawful-guardian basis and notice/retention policy, purpose-specific delegated access grants and guardian portal. The current staff-managed register is an evidence/consent ledger only; it does not grant access. Self-service application submission and bulk student import are also pending.
 - Bulk assignment management and staff offboarding workflow; secure create/end RPCs and admin UI for assigning mentors and ending active assignments are present.
 - Full attendance roster loading, bulk marking, corrections, locking workflow and audit UI.
 - Fee plans, discounts, instalments, refund approvals, receipt reversal, reconciliation reports and payment gateway integration.
@@ -54,7 +54,7 @@
 - Email/SMS/push delivery provider integration, templates, preferences and delivery logs; current announcement delivery is in-app only.
 - Full dashboard analytics, exports, filters and scheduled reports.
 - Read-only platform super-admin institution/branch directory with platform-role RLS; institution provisioning, suspension controls and complete settings remain pending.
-- DPDP/legal review, child/guardian consent flows, retention and deletion workflows.
+- DPDP/legal review, guardian self-service and delegated access, retention and deletion workflows. The staff-managed consent register is not a legal-compliance determination.
 - Accessibility, browser/mobile E2E, load and penetration tests.
 
 ## Verification state
