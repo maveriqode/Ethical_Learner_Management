@@ -31,6 +31,10 @@
 - Notification reads are recipient-only.
 - pgTAP schema/RLS/policy checks are included in the security test script.
 - Admin-only mentor-to-batch assignment and end-assignment RPCs with audit events.
+- Role-specific student and mentor portals; student portal shows own enrolments, attendance, submissions, invoices, certificates and notifications; mentor portal shows assigned batches and scoped academic activity.
+- Student text-only assessment submission for published assessments in an enrolled batch; one submission per assessment.
+- Admin-only certificate issue/revoke RPCs with audit events; announcement publishing creates idempotent in-app notifications for active branch members.
+- Independent admission application approval/rejection guard; creator cannot approve/reject their own application.
 - Attendance session creation, learner marking and admin/admissions session locking UI; locked sessions reject record writes.
 - Finance manual receipt entry with invoice-row locking, currency/balance validation, automatic invoice status sync and audit event.
 
@@ -40,10 +44,10 @@
 - Mentor assignment management UI and secure assignment lifecycle.
 - Full attendance roster loading, bulk marking, corrections, locking workflow and audit UI.
 - Fee plans, discounts, instalments, refund approvals, receipt reversal, reconciliation reports and payment gateway integration.
-- Student/mentor-facing portals and assessment submission/gradebook workflows.
+- Mentor gradebook/feedback UI, assessment attachments, student resubmission and richer learner-facing course materials.
 - Live-class provider credentials, secure meeting creation and attendance sync.
-- Certificate eligibility rules, approval, PDF generation, signing, revocation and public verification endpoint.
-- Email/SMS/push delivery provider integration, templates, preferences and delivery logs.
+- Automated certificate eligibility rules, PDF generation/signing and public verification endpoint; current issue/revoke lifecycle is admin-controlled but manual.
+- Email/SMS/push delivery provider integration, templates, preferences and delivery logs; current announcement delivery is in-app only.
 - Full dashboard analytics, exports, filters and scheduled reports.
 - Platform super-admin console, institution provisioning and complete settings.
 - DPDP/legal review, child/guardian consent flows, retention and deletion workflows.
