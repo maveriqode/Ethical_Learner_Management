@@ -37,9 +37,7 @@ export default {
     })
     if (passwordError) return json({ error: "password_update_failed" }, 400)
 
-    const { data: activated, error: activationError } = await ctx.supabaseAdmin.rpc(
-      "complete_staging_user_first_login", { p_user_id: userId },
-    )
+    const { data: activated, error: activationError } = await ctx.supabaseAdmin.rpc("complete_staging_user_first_login", { p_user_id: userId })
     if (activationError || !activated?.loginId) {
       return json({ error: "account_activation_failed" }, 409)
     }
