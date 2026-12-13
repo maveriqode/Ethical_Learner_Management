@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(46);
+SELECT plan(50);
 
 SELECT has_table('public','fee_invoices');
 SELECT has_table('public','fee_receipts');
@@ -57,6 +57,11 @@ SELECT ok(has_function_privilege('authenticated','public.revoke_learner_certific
 
 SELECT ok(has_function_privilege('authenticated','public.issue_fee_invoice(uuid)','EXECUTE'),'authenticated may invoke finance-guarded invoice issue RPC');
 SELECT ok(has_function_privilege('authenticated','public.void_fee_invoice(uuid)','EXECUTE'),'authenticated may invoke finance-guarded invoice void RPC');
+
+SELECT ok(NOT has_table_privilege('authenticated','public.fee_invoices','UPDATE'),'invoice changes are restricted to guarded RPCs');
+SELECT ok(NOT has_table_privilege('authenticated','public.learner_certificates','UPDATE'),'certificate lifecycle changes are restricted to guarded RPCs');
+SELECT ok(NOT has_table_privilege('authenticated','public.user_notifications','UPDATE'),'notification content cannot be edited by recipients');
+SELECT ok(has_column_privilege('authenticated','public.user_notifications','read_at','UPDATE'),'recipients can update only their notification read marker');
 
 SELECT * FROM finish();
 ROLLBACK;
