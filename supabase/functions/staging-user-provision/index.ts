@@ -37,8 +37,17 @@ export default {
         || body.displayName.trim().length > 120) {
         return json({ error: "invalid_request" }, 400)
       }
-      const password = temporaryPassword()
       const normalizedEmail = body.email.trim().toLowerCase()
+      const { data: authorized, error: authorizationError } = await ctx.supabase.rpc("authorize_staging_user_creation", {
+        p_institution_id: body.institutionId,
+        p_branch_id: body.branchId ?? null,
+        p_role: body.role,
+        p_target_email: normalizedEmail,
+      })
+      if (authorizationError || authorized !== true) {
+        return json({ error: "account_creation_not_authorized" }, 403)
+      }
+      const password = temporaryPassword()
       const { data: created, error: createError } = await ctx.supabaseAdmin.auth.admin.createUser({
         email: normalizedEmail,
         password,
