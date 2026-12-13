@@ -284,7 +284,7 @@ export default function AcademicOperations({ module, user, access, onBack }: Pro
     <button className="academic-back" onClick={onBack}>← Back to overview</button>
     <div className="academic-heading"><div className="academic-icon"><Icon size={22}/></div><div><p className="eyebrow">ACADEMIC OPERATIONS</p><h1>{module}</h1><p>Live records are filtered by your verified institution and branch permissions.</p></div></div>
     <div className="academic-toolbar">
-      <label>Institution branch<select value={scopeKey || (scope ? `${scope.institutionId}:${scope.branchId}` : "")} onChange={e=>setScopeKey(e.target.value)} disabled={!scopes.length}>
+      <label>Institution branch<select value={scopeKey || (scope ? `${scope.institutionId}:${scope.branchId}` : "")} onChange={e=>{setScopeKey(e.target.value);setConversionStudentId("");setConversionBatchId("");}} disabled={!scopes.length}>
         {!scopes.length && <option value="">No active branch access</option>}
         {scopes.map(s=><option key={s.branchId} value={`${s.institutionId}:${s.branchId}`}>{s.institutionId.slice(0,8)} · {s.branchId.slice(0,8)}</option>)}
       </select></label>
