@@ -33,6 +33,7 @@
 - Admin-only mentor-to-batch assignment and end-assignment RPCs with audit events.
 - Role-specific student and mentor portals; student portal shows own enrolments, attendance, submissions, invoices, certificates and notifications; mentor portal shows assigned batches and scoped academic activity.
 - Student text-only assessment submission for published assessments in an enrolled batch; one submission per assessment.
+- Mentor/admin batch-scoped grading RPC and mentor gradebook feedback UI; grades are audited and bounded by assessment total marks.
 - Admin-only certificate issue/revoke RPCs with audit events; announcement publishing creates idempotent in-app notifications for active branch members.
 - Independent admission application approval/rejection guard; creator cannot approve/reject their own application.
 - Attendance session creation, learner marking and admin/admissions session locking UI; locked sessions reject record writes.
@@ -44,7 +45,7 @@
 - Mentor assignment end/revoke UI, bulk assignment management and staff offboarding workflow; secure create/end RPCs and assignment creation UI are present.
 - Full attendance roster loading, bulk marking, corrections, locking workflow and audit UI.
 - Fee plans, discounts, instalments, refund approvals, receipt reversal, reconciliation reports and payment gateway integration.
-- Mentor gradebook/feedback UI, assessment attachments, student resubmission and richer learner-facing course materials.
+- Assessment attachments, student resubmission and richer learner-facing course materials; current submissions are text-only and single-attempt.
 - Live-class provider credentials, secure meeting creation and attendance sync.
 - Automated certificate eligibility rules, PDF generation/signing and public verification endpoint; current issue/revoke lifecycle is admin-controlled but manual.
 - Email/SMS/push delivery provider integration, templates, preferences and delivery logs; current announcement delivery is in-app only.
