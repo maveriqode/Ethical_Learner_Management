@@ -75,8 +75,8 @@ SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='fee_invoice_student_bran
 SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='certificate_student_branch_guard' AND NOT tgisinternal),'certificate student must belong to certificate branch');
 
 SELECT ok(has_function_privilege('authenticated','app_private.actor_is_super_admin()','EXECUTE'),'authenticated can evaluate platform super-admin identity helper');
-SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='institutions' AND policyname='institutions_platform_read'),'platform super-admin can read institution directory through RLS');
-SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='branches' AND policyname='branches_platform_read'),'platform super-admin can read branch directory through RLS');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='institutions' AND policyname='institutions_read_platform_or_member' AND qual LIKE '%actor_is_super_admin%'),'platform super-admin can read institution directory through RLS');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='branches' AND policyname='branches_read_platform_or_scoped' AND qual LIKE '%actor_is_super_admin%'),'platform super-admin can read branch directory through RLS');
 
 SELECT ok(position('platformRoles' in pg_get_functiondef('public.get_current_access_context()'::regprocedure))>0,'access context includes platform-scoped role assignments');
 
@@ -134,8 +134,8 @@ SELECT ok((SELECT qual NOT LIKE '%actor_can_access_student%' FROM pg_policies WH
 
 
 SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='app_private.actor_is_super_admin()'::regprocedure),'platform super-admin helper uses security definer');
-SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='institutions' AND policyname='institutions_platform_read'),'institution directory read is platform scoped');
-SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='branches' AND policyname='branches_platform_read'),'branch directory read is platform scoped');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='institutions' AND policyname='institutions_read_platform_or_member' AND qual LIKE '%actor_is_super_admin%'),'institution directory read is platform scoped');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='branches' AND policyname='branches_read_platform_or_scoped' AND qual LIKE '%actor_is_super_admin%'),'branch directory read is platform scoped');
 SELECT ok(has_function_privilege('authenticated','public.provision_institution_with_admin(text,text,text,text,text,text)','EXECUTE'),'authenticated can invoke guarded institution provisioning RPC');
 SELECT ok(has_function_privilege('authenticated','public.create_institution_branch(uuid,text,text,text)','EXECUTE'),'authenticated can invoke guarded branch creation RPC');
 SELECT ok(has_function_privilege('authenticated','public.set_institution_status(uuid,text,text)','EXECUTE'),'authenticated can invoke guarded institution lifecycle RPC');
