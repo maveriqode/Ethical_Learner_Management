@@ -241,7 +241,7 @@ BEGIN
     RAISE EXCEPTION 'finance_or_administrator_required' USING ERRCODE='42501';
   END IF;
   IF v_invoice.status NOT IN ('paid','partially_paid') THEN RAISE EXCEPTION 'invoice_not_refundable' USING ERRCODE='23514'; END IF;
-  IF p_amount_minor IS NULL OR p_amount_minor<=0 OR p_reason_code !~ '^[a-z0-9_]{1,64}
+  IF p_amount_minor IS NULL OR p_amount_minor<=0 OR p_reason_code !~ '^[a-z0-9_]{1,64}$'
      OR (p_details IS NOT NULL AND length(p_details)>2000) THEN
     RAISE EXCEPTION 'refund_request_invalid' USING ERRCODE='22023';
   END IF;
@@ -285,7 +285,7 @@ BEGIN
   END IF;
   IF v_refund.requested_by=auth.uid() THEN RAISE EXCEPTION 'refund_requester_cannot_approve' USING ERRCODE='42501'; END IF;
   IF v_refund.status<>'requested' THEN RAISE EXCEPTION 'refund_request_not_pending' USING ERRCODE='23514'; END IF;
-  IF p_approve IS NULL OR p_reason_code IS NULL OR p_reason_code !~ '^[a-z0-9_]{1,64} RAISE EXCEPTION 'refund_decision_reason_required' USING ERRCODE='22023'; END IF;
+  IF p_approve IS NULL OR p_reason_code IS NULL OR p_reason_code !~ '^[a-z0-9_]{1,64}$' THEN RAISE EXCEPTION 'refund_decision_reason_required' USING ERRCODE='22023'; END IF;
   SELECT * INTO v_invoice FROM public.fee_invoices WHERE id=v_refund.invoice_id FOR UPDATE;
   IF p_approve THEN
     SELECT COALESCE(sum(amount_minor),0)::bigint INTO v_received FROM public.fee_receipts WHERE invoice_id=v_refund.invoice_id AND status='recorded';
