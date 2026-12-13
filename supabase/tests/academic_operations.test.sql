@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(38);
+SELECT plan(39);
 
 SELECT has_table('public','admission_enquiries');
 SELECT has_table('public','admission_applications');
@@ -46,6 +46,8 @@ SELECT ok((SELECT count(*)=1 FROM pg_trigger WHERE tgname='admission_application
 SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='enrollments_student_branch_guard' AND NOT tgisinternal),'enrollment student profile must match its branch');
 SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='attendance_records_scope_guard' AND NOT tgisinternal),'attendance requires an enrolled learner in the matching open session');
 SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='assessment_submissions_scope_guard' AND NOT tgisinternal),'assessment submissions require own enrolled learner and server timestamp');
+
+SELECT ok(position('accepted_verified_student_invitation_required' in pg_get_functiondef('public.convert_approved_admission_application(uuid,uuid)'::regprocedure))>0,'admission conversion requires accepted branch-scoped student invitation');
 
 SELECT * FROM finish();
 ROLLBACK;
