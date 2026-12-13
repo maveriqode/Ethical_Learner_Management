@@ -33,6 +33,17 @@ These areas exist in the current branch and must still pass live role-by-role ac
 - Global audit event explorer, platform configuration and delegated platform-role management are not exposed in the current Super Admin UI.
 - Some workspace navigation entries may be operational module placeholders or preview surfaces; each must be tested for real read/write behavior before it is represented as complete.
 
+## Live staging security observations (2026-12-13)
+
+Read-only inspection of the connected staging project found:
+
+- No critical Supabase security advisor findings at inspection time.
+- All 37 public tables had RLS enabled.
+- Five `app_private` tables had RLS enabled with no policies; this is intentional only while browser grants remain revoked and must be rechecked if the schema exposure model changes.
+- 52 public SECURITY DEFINER functions were owned by `postgres`, had a fixed `search_path`, and none were executable by `anon`. 43 were executable by `authenticated`; this is an advisor warning, not proof of a vulnerability, but every exposed RPC still requires a per-function authorization/input/side-effect review and test evidence.
+- Supabase Auth leaked-password protection was disabled. Enable it in the staging Auth password-security settings and verify the setting before production.
+- **Legacy invitation RPCs remain executable by authenticated users:** `request_invitation`, `record_invitation_delivery`, `accept_invitation` and `accept_invitation_by_identity`. The browser invitation route and the `provision-invitation` / `accept-invitation` Edge Function handlers return a disabled response, but the database RPC grants are still present. This leaves a legacy API onboarding path and is a production stop-ship item. Revoke/disable these RPCs in a reviewed migration and update the old invitation foundation/concurrency tests to assert the new direct-credential-only policy. Do not blanket-revoke all SECURITY DEFINER functions; many are intentionally used as guarded, authenticated workflows.
+
 ## Mandatory acceptance matrix
 
 Record tester, date, account/role, institution, branch, expected result, actual result and evidence for every case.
