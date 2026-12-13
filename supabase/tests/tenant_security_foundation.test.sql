@@ -1,5 +1,5 @@
 begin;
-select plan(74);
+select plan(76);
 
 -- Synthetic identities only. These fixtures live in the disposable local DB and roll back.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -89,11 +89,13 @@ set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select is((select count(*)::int from public.institutions),1,'institution admin sees only own tenant');
 select is((select count(*)::int from public.student_profiles),2,'institution admin sees scoped learner records');
+select is(jsonb_array_length(public.get_current_access_context()->'memberships'->0->'branches'),2,'institution-scoped admin receives all institution branches in access context');
 select is((select count(*)::int from public.institution_memberships),9,'tenant admin cannot read another tenant memberships');
 
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000005","role":"authenticated"}',true);
 select is((select count(*)::int from public.branches),1,'branch administrator sees only its assigned branch');
 select is((select count(*)::int from public.student_profiles),1,'branch administrator sees only assigned branch learners');
+select is(jsonb_array_length(public.get_current_access_context()->'memberships'->0->'branches'),1,'branch-scoped admin receives only assigned branch in access context');
 
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 select is((select count(*)::int from public.batches),1,'mentor sees assigned batch only');
