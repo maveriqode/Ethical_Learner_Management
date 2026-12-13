@@ -43,7 +43,7 @@ Legend: **Own** = self-only; **Assigned** = assigned batch or explicit scope; **
 
 ## Student onboarding implementation note
 
-Student role invitations are branch-only and created by an institution administrator. The invitee must accept through the identity-verified invitation flow. An approved admission application can then be converted by authorized admissions/admin staff into a linked student profile and batch enrollment. This does not replace parent/guardian consent, child privacy review, or a self-service application journey.
+Student role invitations are branch-only and created by an institution administrator. The invitee must accept through the identity-verified invitation flow. An approved admission application can then be converted by authorized admissions/admin staff into a linked student profile and batch enrollment. A staff-managed guardian relationship and purpose-specific consent register is now implemented through audited, role-checked RPCs. It requires evidence references and preserves withdrawals, but does not establish legal compliance, create guardian accounts, grant guardian access, or replace legal review and child privacy policy.
 
 ## Workflow and separation-of-duties rules
 
@@ -102,3 +102,8 @@ The local migration implements read-only RLS for tenant foundation tables and no
 The implementation intentionally does not yet provide institution/branch create/modify, break-glass, refund, admission, certificate, guardian or file permissions. Apply the domain-specific rows in the matrix below only after each module's tables and approval process exist; a role label alone never grants broader tenant access.
 
 The local access-management interface shows invitation, membership, approval and audit data through JWT-authenticated Edge requests; PostgreSQL RLS limits visible rows. It offers invitation/revocation and scoped access-change workflows; the database remains authoritative for branch scope, role constraints, self/target separation and approval rights. Provider-dependent invitation delivery, hosted Auth settings, high-risk MFA/step-up, and domain modules are not production enabled. When an existing account is invited, the interface states that no invitation email was sent and requires out-of-band notice until a reviewed delivery provider is configured.
+
+
+## Phase 1Q guardian consent register implementation boundary
+
+The feature branch adds branch-scoped guardian relationship records and purpose-specific consent records for education updates, attendance, assessment results, child safety and billing. Admin/admissions staff create relationship records, verify them with a reference to approved external evidence, record the notice version/method/basis and may record withdrawal. Direct browser INSERT/UPDATE/DELETE is revoked; all changes use scoped security-definer RPCs and redacted audit events. No identity-document images or document contents are stored in this register. It does not create a guardian login, portal, data-sharing grant or notification entitlement. Age/lawful-guardian basis, notice text, verification process, retention and legal effect require institutional policy and counsel review before real learner data is collected.
