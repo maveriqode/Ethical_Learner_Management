@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(52);
+SELECT plan(54);
 
 SELECT has_table('public','fee_invoices');
 SELECT has_table('public','fee_receipts');
@@ -66,6 +66,9 @@ SELECT ok(has_column_privilege('authenticated','public.user_notifications','read
 SELECT ok(has_function_privilege('authenticated','public.create_academic_batch(uuid,uuid,text,text)','EXECUTE'),'authenticated may invoke role-guarded batch creation RPC');
 
 SELECT ok(has_function_privilege('authenticated','public.grade_assessment_submission(uuid,numeric,text)','EXECUTE'),'authenticated may invoke batch-scoped assessment grading RPC');
+
+SELECT ok((SELECT count(*)=1 FROM pg_trigger WHERE tgname='fee_invoice_insert_guard' AND NOT tgisinternal),'fee invoices must start in draft');
+SELECT ok((SELECT count(*)=1 FROM pg_trigger WHERE tgname='institution_announcement_insert_guard' AND NOT tgisinternal),'announcements must start in draft for publish fan-out');
 
 SELECT * FROM finish();
 ROLLBACK;
