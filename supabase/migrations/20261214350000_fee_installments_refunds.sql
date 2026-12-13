@@ -110,14 +110,7 @@ CREATE POLICY fee_allocations_scoped_read ON public.fee_receipt_installment_allo
   );
 CREATE POLICY fee_refunds_scoped_read ON public.fee_refund_requests
   FOR SELECT TO authenticated
-  USING (
-    app_private.actor_has_role(institution_id,branch_id,ARRAY['admin','finance']::public.app_role[])
-    OR EXISTS (
-      SELECT 1 FROM public.fee_invoices fi
-      WHERE fi.id=invoice_id AND fi.institution_id=fee_refund_requests.institution_id AND fi.branch_id=fee_refund_requests.branch_id
-        AND app_private.actor_can_access_student(fi.student_profile_id)
-    )
-  );
+  USING (app_private.actor_has_role(institution_id,branch_id,ARRAY['admin','finance']::public.app_role[]));
 
 GRANT SELECT ON public.fee_invoice_installments,public.fee_receipt_installment_allocations,public.fee_refund_requests TO authenticated;
 REVOKE INSERT,UPDATE,DELETE ON public.fee_invoice_installments,public.fee_receipt_installment_allocations,public.fee_refund_requests FROM PUBLIC,anon,authenticated;
