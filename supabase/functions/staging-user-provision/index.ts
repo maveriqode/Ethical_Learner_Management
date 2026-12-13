@@ -68,6 +68,45 @@ export default {
       })
     }
 
+    if (action === "attach-existing") {
+      if (!uuid(body.institutionId) || !uuid(body.userId)
+        || (body.branchId != null && !uuid(body.branchId))
+        || !roles.includes(String(body.role))
+        || !email(body.email)
+        || typeof body.displayName !== "string" || body.displayName.trim().length < 2
+        || body.displayName.trim().length > 120) return json({ error: "invalid_request" }, 400)
+
+      const normalizedEmail = body.email.trim().toLowerCase()
+      const { data: lookup, error: lookupError } = await ctx.supabaseAdmin.auth.admin.getUserById(body.userId)
+      if (lookupError || !lookup.user?.email_confirmed_at
+        || lookup.user.email?.toLowerCase() !== normalizedEmail) {
+        return json({ error: "verified_existing_account_required" }, 409)
+      }
+
+      const { data: authorized, error: authorizationError } = await ctx.supabase.rpc("authorize_staging_user_attachment", {
+        p_user_id: body.userId,
+        p_institution_id: body.institutionId,
+        p_branch_id: body.branchId ?? null,
+        p_role: body.role,
+        p_target_email: normalizedEmail,
+      })
+      if (authorizationError || authorized !== true) {
+        return json({ error: "existing_account_attachment_not_authorized" }, 403)
+      }
+
+      const { data: provisioned, error: provisionError } = await ctx.supabase.rpc("provision_staging_user", {
+        p_user_id: body.userId,
+        p_institution_id: body.institutionId,
+        p_branch_id: body.branchId ?? null,
+        p_role: body.role,
+        p_display_name: body.displayName.trim(),
+      })
+      if (provisionError || !provisioned?.loginId) {
+        return json({ error: "existing_account_attachment_failed" }, 409)
+      }
+      return json({ status: "attached", loginId: provisioned.loginId })
+    }
+
     if (action === "activate") {
       if (!uuid(body.institutionId) || !uuid(body.userId)
         || (body.branchId != null && !uuid(body.branchId))
