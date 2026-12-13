@@ -110,7 +110,7 @@ describe("authentication screens", () => {
     auth.signOut.mockResolvedValue({ error: null });
     auth.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
     render(<AuthExperience>{()=><p>Private workspace</p>}</AuthExperience>);
-    expect(await screen.findByRole("heading", { name: "Sign in to your workspace" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeTruthy();
     expect(auth.signOut).toHaveBeenCalledOnce();
     expect(screen.queryByText("Private workspace")).toBeNull();
   });
@@ -124,7 +124,7 @@ describe("authentication screens", () => {
     auth.onAuthStateChange.mockReturnValue({data:{subscription:{unsubscribe:vi.fn()}}});
     render(<AuthExperience>{({logout})=><button onClick={()=>void logout()}>Test logout</button>}</AuthExperience>);
     fireEvent.click(await screen.findByRole("button",{name:"Test logout"}));
-    expect(await screen.findByRole("heading",{name:"Sign in to your workspace"})).toBeTruthy();
+    expect(await screen.findByRole("heading",{name:"Welcome back"})).toBeTruthy();
     expect(auth.signOut).toHaveBeenCalledOnce();
     expect(screen.queryByText("Private workspace")).toBeNull();
   });
