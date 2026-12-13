@@ -39,13 +39,13 @@ describe("authentication screens", () => {
     await waitFor(() => expect((screen.getByRole("button", { name: /sign in/i }) as HTMLButtonElement).disabled).toBe(false));
   });
 
-  it("sends a recovery request with a same-origin reset destination and generic response", async () => {
-    auth.resetPasswordForEmail.mockResolvedValue({ error: null });
+  it("sends a non-enumerating password recovery request by Admin ID", async () => {
+    auth.invoke.mockResolvedValue({ data: { accepted: true }, error: null });
     render(<RecoverScreen unavailable={false}/>);
-    fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "PERSON@example.test" } });
+    fireEvent.change(screen.getByLabelText("Admin ID"), { target: { value: "EL-ABCDEF123456" } });
     fireEvent.click(screen.getByRole("button", { name: /send recovery link/i }));
-    expect((await screen.findByRole("status")).textContent).toContain("If an account exists for that address");
-    expect(auth.resetPasswordForEmail).toHaveBeenCalledWith("person@example.test", { redirectTo: `${window.location.origin}/reset-password` });
+    expect((await screen.findByRole("status")).textContent).toContain("If the account is eligible");
+    expect(auth.invoke).toHaveBeenCalledWith("admin-id-recover", { body: { loginId: "EL-ABCDEF123456" } });
   });
 
   it("handles an expired or invalid recovery link without allowing a password update", () => {
