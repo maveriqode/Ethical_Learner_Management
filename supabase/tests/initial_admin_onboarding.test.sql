@@ -159,6 +159,11 @@ SELECT ok(
 );
 
 SELECT ok(
+  has_function_privilege('service_role', 'public.prepare_initial_admin_activation(uuid,text,text)', 'EXECUTE'),
+  'only the trusted service role can invoke the activation-code verifier'
+);
+
+SELECT ok(
   NOT has_table_privilege('authenticated', 'app_private.initial_admin_activations', 'SELECT'),
   'activation records and code hashes remain private'
 );
