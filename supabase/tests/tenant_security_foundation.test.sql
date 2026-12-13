@@ -309,5 +309,6 @@ select throws_ok(
 );
 select is((select count(*)::int from public.fee_invoice_installments where invoice_id='aaaaaaaa-4000-4000-8000-000000000002'),0,'invalid installment schedule leaves no partial rows');
 
+reset role;
 select * from finish();
 rollback;
