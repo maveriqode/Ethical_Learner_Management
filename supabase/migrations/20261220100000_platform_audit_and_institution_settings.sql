@@ -60,10 +60,10 @@ BEGIN
   END IF;
 
   INSERT INTO public.audit_events (
-    institution_id, actor_user_id, action, entity_type, entity_id, outcome, reason_code
+    institution_id, actor_user_id, action, entity_type, entity_id, request_id, outcome, reason_code
   ) VALUES (
     p_institution_id, v_actor, 'institution.settings_updated', 'institution',
-    p_institution_id, 'accepted', 'settings_updated'
+    p_institution_id, gen_random_uuid(), 'accepted', 'settings_updated'
   );
 END;
 $$;
