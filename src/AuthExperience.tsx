@@ -251,6 +251,7 @@ export function AdminActivationScreen({ unavailable }: { unavailable: boolean })
         if(status==="password_required"&&needsPasswordSetup){setPhase("password");throw new Error("Set your password before activating access.");}
         if(status==="institution_inactive")throw new Error("This institution is currently inactive. Contact the platform administrator.");
         if(status==="administrator_already_assigned")throw new Error("An Institution Admin has already been assigned. Contact the platform administrator.");
+        if(status==="administrator_assignment_requires_review")throw new Error("Your previous administrator assignment needs a platform review before access can be restored. Contact the platform administrator.");
         throw activationError??new Error("Activation rejected");
       }
       setLoginId(data.loginId);setPhase("complete");
