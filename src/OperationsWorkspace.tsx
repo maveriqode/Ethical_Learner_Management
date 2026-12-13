@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Activity, AlertCircle, BadgeCheck, BookOpen, CalendarClock, ClipboardList, CreditCard, LoaderCircle, MessageSquare, Plus, RefreshCw, ShieldCheck, Users } from "lucide-react";
+import { Activity, AlertCircle, BadgeCheck, CalendarClock, ClipboardList, CreditCard, LoaderCircle, MessageSquare, Plus, RefreshCw, Users } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import type { AccessContext } from "./lib/tenant-security";
 import { getSupabaseClient } from "./lib/supabase";
@@ -65,7 +65,6 @@ export default function OperationsWorkspace({module,user,access,onBack}:Props){
     }catch(e){setError(e instanceof Error?e.message:"Could not save the record.");}
     finally{setSaving(false);}
   }
-  const Icon=config.icon;
   const field=(key:string,label:string,type="text",required=true)=><label key={key}>{label}<input type={type} value={fields[key]??""} onChange={e=>set(key,e.target.value)} required={required}/></label>;
   return <section className="academic-workspace">
     <div className="academic-heading"><div><p className="eyebrow">INSTITUTION OPERATIONS</p><h1>{config.title}</h1><p>{config.description}</p></div><button className="back-button" onClick={onBack}>‹ Back to overview</button></div>
