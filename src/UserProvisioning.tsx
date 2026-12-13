@@ -15,7 +15,7 @@ const safeError=(message:string)=>message.includes("account_already_exists")?"Th
 
 export default function UserProvisioning({user,access,onBack}:{user:User;access:AccessContext|null;onBack:()=>void}){
   const isSuperAdmin=Boolean(access?.platformRoles?.some(r=>r.role==="super_admin"&&r.status==="active"));
-  const adminMemberships=useMemo(()=>access?.memberships.filter(m=>m.membershipStatus==="active"&&m.roles.some(r=>r.role==="admin"&&r.status==="active"))??[],[access]);
+  const adminMemberships=useMemo(()=>access?.memberships.filter(m=>m.membershipStatus==="active"&&m.roles.some(r=>r.role==="admin"&&r.status==="active"&&r.scope==="institution"))??[],[access]);
   const [institutions,setInstitutions]=useState<Institution[]>([]);
   const [branches,setBranches]=useState<Branch[]>([]);
   const [accounts,setAccounts]=useState<ManagedUser[]>([]);
