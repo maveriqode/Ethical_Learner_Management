@@ -26,14 +26,15 @@ describe("authentication screens", () => {
   it("validates missing login credentials before calling Auth", async () => {
     render(<LoginScreen unavailable={false}/>);
     fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
-    expect(await screen.findByText("Enter your Admin ID.")).toBeTruthy();
+    expect(await screen.findByText("Choose the portal you want to sign in to.")).toBeTruthy();
     expect(auth.invoke).not.toHaveBeenCalled();
   });
 
   it("shows a non-enumerating sign-in error and does not leave a loading state", async () => {
     auth.invoke.mockResolvedValue({ data: null, error: { message: "invalid credentials" } });
     render(<LoginScreen unavailable={false}/>);
-    fireEvent.change(screen.getByLabelText("Admin ID"), { target: { value: "EL-ABCDEF123456" } });
+    fireEvent.click(screen.getByRole("button", { name: /Student Classes, learning & progress/i }));
+    fireEvent.change(screen.getByLabelText("Login ID"), { target: { value: "EL-ABCDEF123456" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password123" } });
     fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
     expect((await screen.findByRole("alert")).textContent).toContain("Check your Admin ID and password");
