@@ -21,6 +21,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Refresh dependency lockfile for patched Vitest
+        run: npm install --package-lock-only --ignore-scripts --no-audit
       - run: npm ci
       - name: Report dependency security advisories
         run: |
@@ -30,6 +32,13 @@ jobs:
       - run: npm test
       - run: npm run test:edge-security
       - run: npm run build
+      - name: Upload regenerated package lock
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: refreshed-package-lock
+          path: package-lock.json
+          if-no-files-found: error
 
   database-security:
     name: Local Supabase migrations and security tests
