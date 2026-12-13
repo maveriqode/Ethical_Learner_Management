@@ -82,5 +82,31 @@ SELECT ok(NOT has_function_privilege('anon','public.revoke_guardian_relationship
 SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='public.revoke_guardian_relationship(uuid)'::regprocedure),'guardian relationship revocation uses security definer');
 SELECT ok(position('lawful_guardian_relationship_required' in pg_get_functiondef('public.record_guardian_consent(uuid,text,text,text,text,text,timestamptz)'::regprocedure))>0,'guardian consent requires an eligible lawful relationship');
 
+
+SELECT has_table('public','attendance_correction_requests','attendance correction request table exists');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.attendance_correction_requests'::regclass),'attendance correction requests has RLS');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='attendance_correction_requests' AND policyname='attendance_corrections_scoped_read'),'attendance correction reads are staff/batch scoped');
+SELECT ok(has_function_privilege('authenticated','public.bulk_mark_attendance(uuid,jsonb)','EXECUTE'),'authenticated can invoke bulk attendance RPC');
+SELECT ok(has_function_privilege('authenticated','public.request_attendance_correction(uuid,text,text,text)','EXECUTE'),'authenticated can request attendance correction');
+SELECT ok(has_function_privilege('authenticated','public.review_attendance_correction(uuid,boolean,text)','EXECUTE'),'authenticated can review attendance correction');
+SELECT ok(NOT has_function_privilege('anon','public.bulk_mark_attendance(uuid,jsonb)','EXECUTE'),'anonymous cannot bulk mark attendance');
+SELECT ok(NOT has_function_privilege('anon','public.request_attendance_correction(uuid,text,text,text)','EXECUTE'),'anonymous cannot request attendance correction');
+SELECT ok(NOT has_function_privilege('anon','public.review_attendance_correction(uuid,boolean,text)','EXECUTE'),'anonymous cannot review attendance correction');
+SELECT ok(NOT has_table_privilege('authenticated','public.attendance_records','INSERT'),'attendance records cannot be inserted directly');
+SELECT ok(NOT has_table_privilege('authenticated','public.attendance_records','UPDATE'),'attendance records cannot be updated directly');
+SELECT ok(NOT has_table_privilege('authenticated','public.attendance_records','DELETE'),'attendance records cannot be deleted directly');
+SELECT ok(NOT has_table_privilege('authenticated','public.attendance_correction_requests','INSERT'),'correction requests cannot be inserted directly');
+SELECT ok(NOT has_table_privilege('authenticated','public.attendance_correction_requests','UPDATE'),'correction decisions cannot be updated directly');
+SELECT ok(NOT has_table_privilege('authenticated','public.attendance_correction_requests','DELETE'),'correction requests cannot be deleted directly');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='public.bulk_mark_attendance(uuid,jsonb)'::regprocedure),'bulk attendance RPC uses security definer');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='public.request_attendance_correction(uuid,text,text,text)'::regprocedure),'attendance correction request uses security definer');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='public.review_attendance_correction(uuid,boolean,text)'::regprocedure),'attendance correction review uses security definer');
+SELECT ok(position('attendance_session_not_open' in pg_get_functiondef('public.bulk_mark_attendance(uuid,jsonb)'::regprocedure))>0,'bulk attendance requires an open session');
+SELECT ok(position('attendance_student_must_be_active_in_batch' in pg_get_functiondef('public.bulk_mark_attendance(uuid,jsonb)'::regprocedure))>0,'bulk attendance validates active batch enrollment');
+SELECT ok(position('attendance_correction_requires_locked_session' in pg_get_functiondef('public.request_attendance_correction(uuid,text,text,text)'::regprocedure))>0,'attendance correction requires a locked session');
+SELECT ok(position('correction_requester_cannot_review' in pg_get_functiondef('public.review_attendance_correction(uuid,boolean,text)'::regprocedure))>0,'correction requester cannot review their own request');
+SELECT ok(EXISTS(SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='attendance_correction_one_pending_per_record'),'only one pending correction can exist per attendance record');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.attendance_records'::regclass AND conname='attendance_record_correction_shape'),'attendance correction audit metadata is all-or-none');
+
 SELECT * FROM finish();
 ROLLBACK;
