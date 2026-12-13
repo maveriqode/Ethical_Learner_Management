@@ -139,6 +139,7 @@ BEGIN
   WHERE lower(u.email) = v_email
   ORDER BY u.created_at
   LIMIT 1;
+  v_existing_auth_account := coalesce(v_existing_auth_account, false);
 
   IF v_existing_user_id IS NOT NULL AND EXISTS (
     SELECT 1 FROM public.role_assignments ra
