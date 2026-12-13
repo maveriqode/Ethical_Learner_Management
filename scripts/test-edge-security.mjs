@@ -33,7 +33,9 @@ for (const handler of handlers) {
     assert.ok(source.includes('ctx.supabase.rpc("authorize_staging_user_creation"'), "Auth user creation must be authorized before the privileged Auth API call");
     assert.ok(source.includes('body.role === "admin"'), "direct credential provisioning must not bypass platform Institution Admin onboarding");
     assert.ok(source.includes('ctx.supabaseAdmin.rpc("create_pending_staging_user"'), "new accounts must be staged without active roles until first-login password change");
-    assert.ok(source.includes("email_confirm: true"), "staging account email confirmation must not block direct credential sign-in");
+    assert.ok(source.includes("email_confirm: true"), "staging internal identity must be confirmed without sending email");
+    assert.ok(source.includes("accounts.learner.invalid"), "new staging accounts must use a reserved non-deliverable internal identity");
+    assert.ok(!source.includes("email(body.email)"), "new staging accounts must not require a user-supplied email");
     assert.ok(source.includes("must_change_password: true"), "new accounts must carry a trusted first-login password-change flag");
     assert.ok(!source.includes('action === "activate"'), "manual email-confirmation finalization must be removed");
     assert.ok(source.includes("updateUserById"), "temporary password reset must use the server-side Auth admin client");
@@ -57,6 +59,9 @@ for (const handler of handlers) {
     assert.match(source, /ctx\.supabase\.rpc|ctx\.supabase\.from/, `${handler.name} must use the caller-context client for database authorization`);
   }
 }
+const provisioningUi = await readFile(resolve(root, "src/UserProvisioning.tsx"), "utf8");
+assert.ok(!provisioningUi.includes("email:email.trim().toLowerCase()"), "new account form must not submit a personal email");
+assert.ok(provisioningUi.includes("Existing account email"), "verified existing-account attachment remains a separate email-based workflow");
 const frontendFiles = await readdir(resolve(root, "src"), { recursive: true });
 for (const relative of frontendFiles.filter((name) => typeof name === "string" && /\.(ts|tsx|js|jsx)$/.test(name))) {
   const source = await readFile(resolve(root, "src", relative), "utf8");
