@@ -94,7 +94,7 @@ CREATE POLICY fee_installments_scoped_read ON public.fee_invoice_installments
     app_private.actor_has_role(institution_id,branch_id,ARRAY['admin','finance']::public.app_role[])
     OR EXISTS (
       SELECT 1 FROM public.fee_invoices fi
-      WHERE fi.id=invoice_id AND fi.institution_id=institution_id AND fi.branch_id=branch_id
+      WHERE fi.id=invoice_id AND fi.institution_id=fee_invoice_installments.institution_id AND fi.branch_id=fee_invoice_installments.branch_id
         AND app_private.actor_can_access_student(fi.student_profile_id)
     )
   );
@@ -104,7 +104,7 @@ CREATE POLICY fee_allocations_scoped_read ON public.fee_receipt_installment_allo
     app_private.actor_has_role(institution_id,branch_id,ARRAY['admin','finance']::public.app_role[])
     OR EXISTS (
       SELECT 1 FROM public.fee_invoices fi
-      WHERE fi.id=invoice_id AND fi.institution_id=institution_id AND fi.branch_id=branch_id
+      WHERE fi.id=invoice_id AND fi.institution_id=fee_receipt_installment_allocations.institution_id AND fi.branch_id=fee_receipt_installment_allocations.branch_id
         AND app_private.actor_can_access_student(fi.student_profile_id)
     )
   );
@@ -114,7 +114,7 @@ CREATE POLICY fee_refunds_scoped_read ON public.fee_refund_requests
     app_private.actor_has_role(institution_id,branch_id,ARRAY['admin','finance']::public.app_role[])
     OR EXISTS (
       SELECT 1 FROM public.fee_invoices fi
-      WHERE fi.id=invoice_id AND fi.institution_id=institution_id AND fi.branch_id=branch_id
+      WHERE fi.id=invoice_id AND fi.institution_id=fee_refund_requests.institution_id AND fi.branch_id=fee_refund_requests.branch_id
         AND app_private.actor_can_access_student(fi.student_profile_id)
     )
   );
@@ -148,7 +148,7 @@ BEGIN
   IF EXISTS(SELECT 1 FROM public.fee_invoice_installments WHERE invoice_id=p_invoice_id) THEN
     RAISE EXCEPTION 'installment_schedule_already_exists' USING ERRCODE='23505';
   END IF;
-  IF jsonb_typeof(p_installments)<>'array' THEN RAISE EXCEPTION 'installment_schedule_invalid' USING ERRCODE='22023'; END IF;
+  IF p_installments IS NULL OR jsonb_typeof(p_installments) IS DISTINCT FROM 'array' OR v_invoice.total_minor<=0 THEN RAISE EXCEPTION 'installment_schedule_invalid' USING ERRCODE='22023'; END IF;
   v_count:=jsonb_array_length(p_installments);
   IF v_count<2 OR v_count>24 THEN RAISE EXCEPTION 'installment_count_out_of_range' USING ERRCODE='22023'; END IF;
 
@@ -247,7 +247,106 @@ BEGIN
   IF NOT FOUND OR NOT app_private.actor_has_role(v_invoice.institution_id,v_invoice.branch_id,ARRAY['admin','finance']::public.app_role[]) THEN
     RAISE EXCEPTION 'finance_or_administrator_required' USING ERRCODE='42501';
   END IF;
-  IF p_amount_minor IS NULL OR p_amount_minor<=0 OR p_reason_code !~ '^[a-z0-9_]{1,64}$'
+  IF v_invoice.status NOT IN ('paid','partially_paid') THEN RAISE EXCEPTION 'invoice_not_refundable' USING ERRCODE='23514'; END IF;
+  IF p_amount_minor IS NULL OR p_amount_minor<=0 OR p_reason_code !~ '^[a-z0-9_]{1,64}
+     OR (p_details IS NOT NULL AND length(p_details)>2000) THEN
+    RAISE EXCEPTION 'refund_request_invalid' USING ERRCODE='22023';
+  END IF;
+  SELECT COALESCE(sum(amount_minor),0)::bigint INTO v_received
+  FROM public.fee_receipts WHERE invoice_id=p_invoice_id AND status='recorded';
+  SELECT COALESCE(sum(amount_minor),0)::bigint INTO v_processed
+  FROM public.fee_refund_requests WHERE invoice_id=p_invoice_id AND status='processed';
+  SELECT COALESCE(sum(amount_minor),0)::bigint INTO v_reserved
+  FROM public.fee_refund_requests WHERE invoice_id=p_invoice_id AND status IN ('requested','approved');
+  IF p_amount_minor>v_received-v_processed-v_reserved THEN
+    RAISE EXCEPTION 'refund_exceeds_available_receipts' USING ERRCODE='23514';
+  END IF;
+  INSERT INTO public.fee_refund_requests(
+    institution_id,branch_id,invoice_id,amount_minor,currency,reason_code,details,requested_by
+  ) VALUES(
+    v_invoice.institution_id,v_invoice.branch_id,p_invoice_id,p_amount_minor,v_invoice.currency,p_reason_code,p_details,auth.uid()
+  ) RETURNING id INTO v_id;
+  INSERT INTO public.audit_events(institution_id,branch_id,actor_user_id,action,entity_type,entity_id,request_id,outcome)
+  VALUES(v_invoice.institution_id,v_invoice.branch_id,auth.uid(),'finance.refund.requested','fee_refund_requests',v_id,gen_random_uuid(),'accepted');
+  RETURN v_id;
+END;
+$$;
+
+CREATE FUNCTION public.decide_fee_refund(p_refund_request_id uuid,p_approve boolean,p_reason_code text)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  v_refund public.fee_refund_requests%ROWTYPE;
+  v_invoice public.fee_invoices%ROWTYPE;
+  v_received bigint;
+  v_processed bigint;
+  v_reserved bigint;
+  v_status text;
+BEGIN
+  SELECT * INTO v_refund FROM public.fee_refund_requests WHERE id=p_refund_request_id FOR UPDATE;
+  IF NOT FOUND OR NOT app_private.actor_has_role(v_refund.institution_id,v_refund.branch_id,ARRAY['admin','finance']::public.app_role[]) THEN
+    RAISE EXCEPTION 'finance_or_administrator_required' USING ERRCODE='42501';
+  END IF;
+  IF v_refund.requested_by=auth.uid() THEN RAISE EXCEPTION 'refund_requester_cannot_approve' USING ERRCODE='42501'; END IF;
+  IF v_refund.status<>'requested' THEN RAISE EXCEPTION 'refund_request_not_pending' USING ERRCODE='23514'; END IF;
+  IF p_reason_code !~ '^[a-z0-9_]{1,64}$' THEN RAISE EXCEPTION 'refund_decision_reason_required' USING ERRCODE='22023'; END IF;
+  SELECT * INTO v_invoice FROM public.fee_invoices WHERE id=v_refund.invoice_id FOR UPDATE;
+  IF p_approve THEN
+    SELECT COALESCE(sum(amount_minor),0)::bigint INTO v_received FROM public.fee_receipts WHERE invoice_id=v_refund.invoice_id AND status='recorded';
+    SELECT COALESCE(sum(amount_minor),0)::bigint INTO v_processed FROM public.fee_refund_requests WHERE invoice_id=v_refund.invoice_id AND status='processed';
+    SELECT COALESCE(sum(amount_minor),0)::bigint INTO v_reserved FROM public.fee_refund_requests WHERE invoice_id=v_refund.invoice_id AND status IN ('requested','approved') AND id<>p_refund_request_id;
+    IF v_refund.amount_minor>v_received-v_processed-v_reserved THEN
+      RAISE EXCEPTION 'refund_exceeds_available_receipts' USING ERRCODE='23514';
+    END IF;
+  END IF;
+  v_status:=CASE WHEN p_approve THEN 'approved' ELSE 'rejected' END;
+  UPDATE public.fee_refund_requests
+  SET status=v_status,approved_by=auth.uid(),decision_reason_code=p_reason_code,decided_at=statement_timestamp()
+  WHERE id=p_refund_request_id;
+  INSERT INTO public.audit_events(institution_id,branch_id,actor_user_id,action,entity_type,entity_id,request_id,outcome,reason_code)
+  VALUES(v_refund.institution_id,v_refund.branch_id,auth.uid(),'finance.refund.'||v_status,'fee_refund_requests',p_refund_request_id,gen_random_uuid(),'accepted',p_reason_code);
+  RETURN v_status;
+END;
+$$;
+
+CREATE FUNCTION public.record_fee_refund(p_refund_request_id uuid,p_evidence_reference text)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE v_refund public.fee_refund_requests%ROWTYPE;
+BEGIN
+  SELECT * INTO v_refund FROM public.fee_refund_requests WHERE id=p_refund_request_id FOR UPDATE;
+  IF NOT FOUND OR NOT app_private.actor_has_role(v_refund.institution_id,v_refund.branch_id,ARRAY['admin','finance']::public.app_role[]) THEN
+    RAISE EXCEPTION 'finance_or_administrator_required' USING ERRCODE='42501';
+  END IF;
+  IF v_refund.status<>'approved' THEN RAISE EXCEPTION 'refund_not_approved' USING ERRCODE='23514'; END IF;
+  IF v_refund.requested_by=auth.uid() THEN RAISE EXCEPTION 'refund_requester_cannot_process' USING ERRCODE='42501'; END IF;
+  IF length(btrim(COALESCE(p_evidence_reference,''))) NOT BETWEEN 1 AND 160 THEN
+    RAISE EXCEPTION 'refund_evidence_reference_required' USING ERRCODE='22023';
+  END IF;
+  UPDATE public.fee_refund_requests
+  SET status='processed',processed_by=auth.uid(),processed_at=statement_timestamp(),evidence_reference=btrim(p_evidence_reference)
+  WHERE id=p_refund_request_id;
+  INSERT INTO public.audit_events(institution_id,branch_id,actor_user_id,action,entity_type,entity_id,request_id,outcome)
+  VALUES(v_refund.institution_id,v_refund.branch_id,auth.uid(),'finance.refund.processed','fee_refund_requests',p_refund_request_id,gen_random_uuid(),'accepted');
+  RETURN true;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.create_fee_invoice_installments(uuid,jsonb) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.request_fee_refund(uuid,bigint,text,text) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.decide_fee_refund(uuid,boolean,text) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.record_fee_refund(uuid,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.create_fee_invoice_installments(uuid,jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.request_fee_refund(uuid,bigint,text,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.decide_fee_refund(uuid,boolean,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.record_fee_refund(uuid,text) TO authenticated;
+
      OR (p_details IS NOT NULL AND length(p_details)>2000) THEN
     RAISE EXCEPTION 'refund_request_invalid' USING ERRCODE='22023';
   END IF;
