@@ -184,33 +184,7 @@ SELECT set_config(
 );
 
 SELECT ok(
-  current_setting('test.reactivation_id') ~ '^[0-9a-f-]{36}
-  'legacy first-admin invitation request RPC is disabled'
-);
-
-SELECT ok(
-  NOT has_function_privilege('authenticated', 'public.record_initial_admin_invitation_delivery(uuid,uuid,text)', 'EXECUTE'),
-  'legacy first-admin invitation delivery RPC is disabled'
-);
-
-SELECT ok(
-  NOT has_function_privilege('anon', 'public.prepare_initial_admin_activation(uuid,text,text)', 'EXECUTE'),
-  'anonymous callers cannot invoke the activation-code verifier directly'
-);
-
-SELECT ok(
-  has_function_privilege('service_role', 'public.prepare_initial_admin_activation(uuid,text,text)', 'EXECUTE'),
-  'only the trusted service role can invoke the activation-code verifier'
-);
-
-SELECT ok(
-  NOT has_table_privilege('authenticated', 'app_private.initial_admin_activations', 'SELECT'),
-  'activation records and code hashes remain private'
-);
-
-SELECT * FROM finish();
-ROLLBACK;
-,
+  current_setting('test.reactivation_id') ~ '^[0-9a-f-]{36}$',
   'Super Admin can issue a fresh activation for a previously revoked membership'
 );
 
@@ -285,7 +259,6 @@ RESET ROLE;
 
 SELECT ok(
   NOT has_function_privilege('authenticated', 'public.request_initial_admin_invitation(uuid,uuid,text)', 'EXECUTE'),
-
   'legacy first-admin invitation request RPC is disabled'
 );
 
