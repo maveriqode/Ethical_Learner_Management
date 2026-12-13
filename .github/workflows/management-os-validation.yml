@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: management-os-final-v2-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: management-os-final-v3-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -58,6 +58,4 @@ jobs:
         run: npx supabase db lint --schema public,app_private --fail-on warning
       - name: Run migration, pgTAP and concurrency security suite
         run: npm run test:security
-      - name: Stop local Supabase
-        if: always()
-        run: timeout -k 5s 60s npx supabase stop --no-backup || true
+
