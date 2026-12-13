@@ -1,6 +1,6 @@
 BEGIN;
 RESET ROLE;
-SELECT plan(74);
+SELECT plan(108);
 
 SELECT has_table('public','fee_invoices','fee_invoices table exists');
 SELECT has_table('public','fee_receipts','fee_receipts table exists');
@@ -94,6 +94,42 @@ SELECT ok(has_function_privilege('authenticated','public.record_guardian_consent
 SELECT ok(has_function_privilege('authenticated','public.withdraw_guardian_consent(uuid)','EXECUTE'),'authorized staff can withdraw consent through guarded RPC');
 SELECT ok(position('guardian_verification_independent_reviewer_required' in pg_get_functiondef('public.verify_guardian_relationship(uuid,text)'::regprocedure))>0,'guardian relationship verification requires an independent reviewer');
 SELECT ok(position('guardian.consent_expired' in pg_get_functiondef('public.record_guardian_consent(uuid,text,text,text,text,text,timestamptz)'::regprocedure))>0,'consent expiry transitions are audited');
+
+
+SELECT has_table('public','fee_invoice_installments','invoice installment schedule table exists');
+SELECT has_table('public','fee_receipt_installment_allocations','receipt installment allocation table exists');
+SELECT has_table('public','fee_refund_requests','refund request ledger table exists');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.fee_invoice_installments'::regclass),'invoice installments has RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.fee_receipt_installment_allocations'::regclass),'receipt allocations has RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.fee_refund_requests'::regclass),'refund requests has RLS');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='fee_invoice_installments' AND policyname='fee_installments_scoped_read'),'installment reads are owner/finance scoped');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='fee_receipt_installment_allocations' AND policyname='fee_allocations_scoped_read'),'allocation reads are owner/finance scoped');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='fee_refund_requests' AND policyname='fee_refunds_scoped_read'),'refund reads are owner/finance scoped');
+SELECT ok(has_function_privilege('authenticated','public.create_fee_invoice_installments(uuid,jsonb)','EXECUTE'),'authenticated can invoke guarded installment schedule RPC');
+SELECT ok(has_function_privilege('authenticated','public.request_fee_refund(uuid,bigint,text,text)','EXECUTE'),'authenticated can invoke guarded refund request RPC');
+SELECT ok(has_function_privilege('authenticated','public.decide_fee_refund(uuid,boolean,text)','EXECUTE'),'authenticated can invoke guarded refund decision RPC');
+SELECT ok(has_function_privilege('authenticated','public.record_fee_refund(uuid,text)','EXECUTE'),'authenticated can invoke guarded manual refund evidence RPC');
+SELECT ok(NOT has_function_privilege('anon','public.create_fee_invoice_installments(uuid,jsonb)','EXECUTE'),'anonymous cannot create installment schedules');
+SELECT ok(NOT has_function_privilege('anon','public.request_fee_refund(uuid,bigint,text,text)','EXECUTE'),'anonymous cannot request refunds');
+SELECT ok(NOT has_function_privilege('anon','public.decide_fee_refund(uuid,boolean,text)','EXECUTE'),'anonymous cannot decide refunds');
+SELECT ok(NOT has_function_privilege('anon','public.record_fee_refund(uuid,text)','EXECUTE'),'anonymous cannot record refunds');
+SELECT ok(NOT has_table_privilege('authenticated','public.fee_invoice_installments','INSERT'),'installment schedules cannot be inserted directly');
+SELECT ok(NOT has_table_privilege('authenticated','public.fee_invoice_installments','UPDATE'),'installment balances cannot be updated directly');
+SELECT ok(NOT has_table_privilege('authenticated','public.fee_invoice_installments','DELETE'),'installment schedules cannot be deleted directly');
+SELECT ok(NOT has_table_privilege('authenticated','public.fee_receipt_installment_allocations','INSERT'),'receipt allocations cannot be inserted directly');
+SELECT ok(NOT has_table_privilege('authenticated','public.fee_receipt_installment_allocations','UPDATE'),'receipt allocations cannot be updated directly');
+SELECT ok(NOT has_table_privilege('authenticated','public.fee_receipt_installment_allocations','DELETE'),'receipt allocations cannot be deleted directly');
+SELECT ok(NOT has_table_privilege('authenticated','public.fee_refund_requests','INSERT'),'refund requests cannot be inserted directly');
+SELECT ok(NOT has_table_privilege('authenticated','public.fee_refund_requests','UPDATE'),'refund decisions cannot be updated directly');
+SELECT ok(NOT has_table_privilege('authenticated','public.fee_refund_requests','DELETE'),'refund requests cannot be deleted directly');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='public.create_fee_invoice_installments(uuid,jsonb)'::regprocedure),'installment schedule RPC uses security definer');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='public.request_fee_refund(uuid,bigint,text,text)'::regprocedure),'refund request RPC uses security definer');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='public.decide_fee_refund(uuid,boolean,text)'::regprocedure),'refund decision RPC uses security definer');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='public.record_fee_refund(uuid,text)'::regprocedure),'refund evidence RPC uses security definer');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='fee_receipts_allocate_installments' AND NOT tgisinternal),'receipt insertion allocates against scheduled installments');
+SELECT ok(position('refund_requester_cannot_approve' in pg_get_functiondef('public.decide_fee_refund(uuid,boolean,text)'::regprocedure))>0,'refund requester cannot approve their own request');
+SELECT ok(position('refund_evidence_reference_required' in pg_get_functiondef('public.record_fee_refund(uuid,text)'::regprocedure))>0,'manual refund processing requires evidence reference');
+SELECT ok(position('installment_amounts_must_equal_invoice_total' in pg_get_functiondef('public.create_fee_invoice_installments(uuid,jsonb)'::regprocedure))>0,'installment schedule must equal invoice total');
 
 SELECT * FROM finish();
 ROLLBACK;
