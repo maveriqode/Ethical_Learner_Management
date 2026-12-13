@@ -69,8 +69,25 @@ export function LoginScreen({ invitationId, unavailable }: { invitationId?: stri
         if (loginError || !data?.session?.access_token || !data.session.refresh_token) {
           setError("We couldn’t sign you in with those details. Check your Login ID and password, then try again.");
         } else {
-          const { error: sessionError } = await getSupabaseClient().auth.setSession(data.session);
-          if (sessionError) setError("Sign-in could not be completed. Please try again.");
+          const { data: sessionData, error: sessionError } = await getSupabaseClient().auth.setSession(data.session);
+          if (sessionError) {
+            setError("Sign-in could not be completed. Please try again.");
+          } else if (sessionData.session?.user.app_metadata?.must_change_password !== true) {
+            const { data: accessData, error: accessError } = await getAccessContext();
+            const roleIsAssigned = selectedRole === "super_admin"
+              ? Boolean(accessData?.platformRoles?.some(role => role.role === "super_admin" && role.status === "active"))
+              : Boolean(accessData?.memberships?.some(membership =>
+                  membership.membershipStatus === "active" &&
+                  membership.roles.some(role => role.role === selectedRole && role.status === "active")
+                ));
+            if (accessError || !accessData) {
+              await getSupabaseClient().auth.signOut();
+              setError("We couldn’t verify your portal permissions right now. Please try again.");
+            } else if (!roleIsAssigned) {
+              await getSupabaseClient().auth.signOut();
+              setError("This account is not assigned to the selected portal. Choose the portal matching your Login ID or contact your institution administrator.");
+            }
+          }
         }
       }
     } catch { setError("Sign-in is temporarily unavailable. Please try again later."); }
@@ -111,7 +128,7 @@ export function LoginScreen({ invitationId, unavailable }: { invitationId?: stri
       <div className="auth-form-meta"><span>Secure, institution-managed access</span><a href="/recover" onClick={e=>{e.preventDefault();go("/recover")}}>Forgot password?</a></div>
       <button className="auth-primary" disabled={busy || unavailable}>{busy ? <><LoaderCircle className="spin" size={17}/> Signing in…</> : <>Continue as {selectedPortal?.title ?? "user"} <ArrowRight size={17}/></>}</button>
     </form>
-    <p className="auth-footnote">New to the workspace? Ask your institution administrator to create your account and share your Login ID and temporary password. First Institution Admins use a one-time activation code. Portal selection only helps route your sign-in experience; your actual access is always determined by your institution’s approved role permissions.</p>
+    <p className="auth-footnote">New to the workspace? Ask your institution administrator to create your account and share your Login ID and temporary password. First Institution Admins use a one-time activation code. Your selected portal is checked against your active role assignment. It never grants access; institution-approved permissions remain authoritative.</p>
   </div></AuthCard>;
 }
 
