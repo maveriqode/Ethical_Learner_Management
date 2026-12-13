@@ -26,6 +26,7 @@ for (const handler of handlers) {
     assert.match(source, /withSupabase\(\{\s*auth:\s*["']none["']\s*\}/, "Admin ID auth must not require a pre-existing user session");
     assert.match(source, /ctx\.supabaseAdmin\.rpc\(\s*["']resolve_login_email["']/, "Admin ID auth must resolve aliases only with the server-side client");
     if (handler.name === "admin-id-auth") assert.match(source, /ctx\.supabaseAdmin\.auth\.signInWithPassword/, "Admin ID auth must delegate password verification to Supabase Auth");
+    if (handler.name === "admin-id-recover") assert.ok(source.includes('!email.endsWith("@accounts.learner.invalid")'), "email-free accounts must use administrator-issued password resets");
     if (handler.name === "admin-id-recover") assert.match(source, /ctx\.supabaseAdmin\.auth\.resetPasswordForEmail/, "Admin ID recovery must delegate recovery delivery to Supabase Auth");
     assert.doesNotMatch(source, /return json\([^\n]*email/i, "Admin ID auth must never return the private email");
   } else if (handler.name === "staging-user-provision") {
