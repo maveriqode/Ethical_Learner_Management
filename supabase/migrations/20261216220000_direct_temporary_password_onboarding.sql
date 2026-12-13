@@ -129,8 +129,8 @@ CREATE OR REPLACE FUNCTION app_private.complete_staging_user_first_login(p_user_
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, app_private, public, auth, pg_temp
-AS $$
+SET search_path TO 'pg_catalog', 'app_private', 'public', 'auth', 'pg_temp'
+AS $function$
 DECLARE
   v_pending app_private.staging_pending_user_provisioning%ROWTYPE;
   v_membership_id uuid;
@@ -142,6 +142,7 @@ BEGIN
   FROM app_private.staging_pending_user_provisioning
   WHERE user_id=p_user_id
   FOR UPDATE;
+
   IF NOT FOUND THEN
     SELECT l.login_id INTO v_login_id FROM app_private.user_login_ids l WHERE l.user_id=p_user_id;
     IF v_login_id IS NOT NULL AND EXISTS (
@@ -153,6 +154,7 @@ BEGIN
     END IF;
     RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='pending account setup is unavailable';
   END IF;
+
   IF v_pending.expires_at<=v_now THEN
     RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='pending account setup has expired';
   END IF;
@@ -162,22 +164,31 @@ BEGIN
   ) THEN
     RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='first-login password setup is not required';
   END IF;
-  IF EXISTS (SELECT 1 FROM public.institution_memberships im WHERE im.institution_id=v_pending.institution_id AND im.user_id=p_user_id) THEN
+  IF EXISTS (
+    SELECT 1 FROM public.institution_memberships im
+    WHERE im.institution_id=v_pending.institution_id AND im.user_id=p_user_id
+  ) THEN
     RAISE EXCEPTION USING ERRCODE='23505', MESSAGE='account already belongs to this institution';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.institutions i WHERE i.id=v_pending.institution_id AND i.status='active') THEN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.institutions i
+    WHERE i.id=v_pending.institution_id AND i.status='active'
+  ) THEN
     RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='institution is unavailable';
   END IF;
   IF v_pending.branch_id IS NOT NULL AND NOT EXISTS (
     SELECT 1 FROM public.branches b
-    WHERE b.id=v_pending.branch_id AND b.institution_id=v_pending.institution_id AND b.status='active'
+    WHERE b.id=v_pending.branch_id
+      AND b.institution_id=v_pending.institution_id
+      AND b.status='active'
   ) THEN
     RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='branch is unavailable';
   END IF;
 
   INSERT INTO public.user_profiles(user_id,display_name)
   VALUES(p_user_id,v_pending.display_name)
-  ON CONFLICT(user_id) DO UPDATE SET display_name=excluded.display_name,updated_at=v_now;
+  ON CONFLICT(user_id) DO UPDATE
+    SET display_name=excluded.display_name,updated_at=v_now;
 
   INSERT INTO public.institution_memberships(institution_id,user_id,status,activated_at)
   VALUES(v_pending.institution_id,p_user_id,'active',v_now)
@@ -186,7 +197,9 @@ BEGIN
   IF v_pending.branch_id IS NOT NULL THEN
     INSERT INTO public.branch_memberships(
       institution_id,branch_id,institution_membership_id,user_id,status,activated_at
-    ) VALUES(v_pending.institution_id,v_pending.branch_id,v_membership_id,p_user_id,'active',v_now);
+    ) VALUES(
+      v_pending.institution_id,v_pending.branch_id,v_membership_id,p_user_id,'active',v_now
+    );
   END IF;
 
   INSERT INTO public.role_assignments(
@@ -199,7 +212,22 @@ BEGIN
     'active',v_now,v_pending.created_by
   ) RETURNING id INTO v_assignment_id;
 
-  SELECT l.login_id INTO v_login_id FROM app_private.user_login_ids l WHERE l.user_id=p_user_id;
+  IF v_pending.role='student' THEN
+    INSERT INTO public.student_profiles(
+      institution_id,branch_id,user_id,display_name,status
+    ) VALUES(
+      v_pending.institution_id,v_pending.branch_id,p_user_id,v_pending.display_name,'active'
+    )
+    ON CONFLICT (institution_id,user_id) WHERE user_id IS NOT NULL
+    DO UPDATE SET
+      branch_id=excluded.branch_id,
+      display_name=excluded.display_name,
+      status='active',
+      updated_at=v_now;
+  END IF;
+
+  SELECT l.login_id INTO v_login_id
+  FROM app_private.user_login_ids l WHERE l.user_id=p_user_id;
 
   INSERT INTO public.audit_events(
     institution_id,branch_id,actor_user_id,action,entity_type,entity_id,request_id,outcome,reason_code
@@ -210,9 +238,11 @@ BEGIN
   );
 
   DELETE FROM app_private.staging_pending_user_provisioning WHERE user_id=p_user_id;
-  RETURN jsonb_build_object('status','activated','loginId',v_login_id,'membershipId',v_membership_id);
+  RETURN jsonb_build_object(
+    'status','activated','loginId',v_login_id,'membershipId',v_membership_id
+  );
 END;
-$$;
+$function$;
 
 CREATE OR REPLACE FUNCTION app_private.get_staging_user_login_id(p_user_id uuid)
 RETURNS text
