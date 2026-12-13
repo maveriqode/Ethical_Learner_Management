@@ -1,6 +1,6 @@
 BEGIN;
 RESET ROLE;
-SELECT plan(145);
+SELECT plan(146);
 
 SELECT has_table('public','fee_invoices','fee_invoices table exists');
 SELECT has_table('public','fee_receipts','fee_receipts table exists');
@@ -169,6 +169,7 @@ SELECT ok(position('i.status=''active''' in pg_get_functiondef('public.get_curre
 
 SELECT ok(NOT has_table_privilege('authenticated','public.fee_receipts','UPDATE'),'manual receipts are append-only for authenticated clients');
 SELECT ok(NOT has_table_privilege('authenticated','public.fee_receipts','DELETE'),'manual receipts cannot be deleted by authenticated clients');
+SELECT ok(NOT has_table_privilege('authenticated','public.fee_receipts','TRUNCATE'),'manual receipts cannot be truncated by authenticated clients');
 SELECT ok(pg_get_functiondef('public.record_fee_refund(uuid,text)'::regprocedure) LIKE '%FROM public.fee_invoices%FOR UPDATE%',
   'manual refund processing serializes against concurrent refund reservations');
 
