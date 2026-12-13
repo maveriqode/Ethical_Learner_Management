@@ -15,14 +15,28 @@ jobs:
     name: Typecheck, unit tests and production build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - name: Refresh dependency lockfile for patched Vitest
         run: rm -f package-lock.json && npx --yes npm@11.21.2 install --package-lock-only --ignore-scripts --no-audit
+      - name: Commit refreshed lockfile to the PR branch
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: refresh patched dependency lockfile [skip ci]"
+            git push origin "HEAD:\${{ github.head_ref }}"
+          fi
       - run: npm ci
       - name: Report dependency security advisories
         run: |
@@ -44,6 +58,8 @@ jobs:
     name: Local Supabase migrations and security tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
