@@ -30,6 +30,9 @@
 - Announcements require an active role in the branch.
 - Notification reads are recipient-only.
 - pgTAP schema/RLS/policy checks are included in the security test script.
+- Admin-only mentor-to-batch assignment and end-assignment RPCs with audit events.
+- Attendance session creation, learner marking and admin/admissions session locking UI; locked sessions reject record writes.
+- Finance manual receipt entry with invoice-row locking, currency/balance validation, automatic invoice status sync and audit event.
 
 ## Still not complete
 
