@@ -12,7 +12,7 @@ export default {
     const { requestId, institutionId, branchId, email, role } = body
     if (!uuid(requestId) || !uuid(institutionId) || (branchId !== null && branchId !== undefined && !uuid(branchId))
       || typeof email !== "string" || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-      || !["admissions", "finance", "mentor"].includes(String(role))) {
+      || !["admissions", "finance", "mentor", "student"].includes(String(role))) {
       return json({ error: "invalid_request" }, 400)
     }
     const { data: invitationId, error } = await ctx.supabase.rpc("request_invitation", {
