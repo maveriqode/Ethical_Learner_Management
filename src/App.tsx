@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Activity, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, ClipboardCheck, FileBadge, FileText, GraduationCap, LayoutDashboard, Menu, MessageSquare, MoreHorizontal, Plus, Settings2, ShieldCheck, Users, Video, Wallet, X, Clock3, LogOut, Shield } from "lucide-react";
+import { Activity, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, ClipboardCheck, FileBadge, FileText, GraduationCap, LayoutDashboard, Menu, MessageSquare, MoreHorizontal, Plus, Settings2, ShieldCheck, Users, Video, Wallet, X, Clock3, LogOut, Shield, KeyRound } from "lucide-react";
 import { AuthExperience } from "./AuthExperience";
 import AccessManagement from "./AccessManagement";
 import AcademicOperations from "./AcademicOperations";
