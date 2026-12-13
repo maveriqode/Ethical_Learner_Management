@@ -1,0 +1,18 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: ethical-learner-security-rehearsal
+    environment:
+      POSTGRES_DB: ethical_learner_rehearsal
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: local_rehearsal_only
+    ports:
+      - "127.0.0.1:55432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ethical_learner_rehearsal"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    tmpfs:
+      - /var/lib/postgresql/data
+    restart: "no"

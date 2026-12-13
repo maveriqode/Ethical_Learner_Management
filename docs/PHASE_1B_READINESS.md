@@ -1,5 +1,15 @@
 # Phase 1B Readiness Checklist
 
+## Phase 1B local implementation update (2026-12-13)
+
+The `feature/tenant-security-foundation` work implements a first local-only slice in `20261212203302_tenant_security_foundation.sql`: institutions, branches, profiles, memberships, role assignments, student profiles, batches, enrollments, mentor assignments, invitations, access-change requests, provisioning events and audit events (14 tables). The 14-table schema has explicit RLS, authenticated SELECT-only table grants, no direct client DML, least-privilege function grants, caller-JWT authorization RPCs, Edge Functions, 48 initial pgTAP assertions and a two-connection invitation race test. The pgTAP suite checks RLS on all 14 tables, fixed search paths and execution ACLs for SECURITY DEFINER functions, tenant/branch/mentor/student/finance scopes, role-change separation, invitation identity/state/replay, revocation, expiry and audit events. No hosted Supabase changes were made.
+
+## Phase 1B.1 / 1C local closure update (2026-12-13)
+
+Implemented locally: `20261213120000_existing_account_invitation_acceptance.sql` adds `get_invitation_context` and `accept_invitation_by_identity`. Existing confirmed Auth users can see minimal invitation context and link only after authenticating as the exact confirmed invitation email; the database derives `auth.uid()`, creates the membership and accepts the pre-authorized role in one transaction. No Auth user id or role is trusted from the browser. Invite/revoke and role-change interfaces use JWT-authenticated Edge calls; DB RLS/RPC authorization remains authoritative. Auth screens cover login, password visibility, recovery request, password update/invalid reset link handling, new-invite password setup, invitation status/acceptance and no-membership handling. Active sessions are validated with Auth `getUser`, access context is reloaded from the Edge Function, and logout is wired. These front-end forms and access management are implemented locally, not end-to-end tested against hosted Auth.
+
+Locally tested on the disposable PostgreSQL 17 stack: `npm test` (6 UI tests), `npm run test:security` (58 pgTAP assertions plus a two-connection identity-verified acceptance replay race), and unauthenticated Edge requests (all 4 endpoints returned 401). `npm run test:edge-security` is a static JWT/credential-boundary check. Typecheck, production build, local `supabase db lint --schema public,app_private --fail-on warning`, `supabase config validate`, and `git diff --check` pass for this change set. Provider email delivery was not tested; a confirmed existing Auth account receives no email from this flow and must be notified out of band. Retry/cancel for failed new-user mail remains manual/operator-runbook work. `student` invitations, admissions approval/student provisioning, super-admin bootstrap, break-glass, live domain modules and hosted setup remain blocked. Do not treat this as a production clearance.
+
 **Status:** Review checklist and proposed target inventory. Phase 1B is **not cleared to run migrations** until mandatory decisions, live catalog inspection and owner approvals below are complete. No SQL, migrations, live changes, or deployment occurred in Phase 1A.1.
 
 ## 1. Table inventory for Phase 1B
@@ -37,21 +47,29 @@ The catalog contains 39 Phase 1A tables plus 21 Phase 1A.1 additions. Assignment
 
 ## 3. Live Supabase catalog inspection (read-only prerequisite)
 
-Project ref nqautevgnztparltgcup; reported PostgreSQL 17. A read-only catalog session or authenticated Supabase MCP is required before generating migrations. Record only non-secret catalog facts in the review artifact.
+**Status: read-only inspection completed on 2026-12-13.** See [PHASE_1B_LIVE_SUPABASE_AUDIT.md](PHASE_1B_LIVE_SUPABASE_AUDIT.md) for the full record. Project ref `nqautevgnztparltgcup`, PostgreSQL 17.12, Supabase Dashboard environment marked PRODUCTION.
 
-- [ ] Confirm current engine version, project/ref/environment, branch, schema exposure, Data API settings and extensions.
-- [ ] Inventory existing application tables, views, materialized views, enums/domains, indexes, constraints, grants, RLS enabled/FORCE state and policies; do not assume public is empty.
-- [ ] Inspect public.rls_auto_enable(): exact definition, owner, SECURITY DEFINER flag, fixed search_path, ACL expanded to roles, dependencies, dynamic SQL and privileges.
-- [ ] Inspect event trigger ensure_rls: event type, tag filter, enabled state, target function OID, owner/creator and DDL role reachability.
-- [ ] Confirm whether anon/authenticated EXECUTE grants are required by trigger firing; do not revoke blindly.
-- [ ] Inspect public schema CREATE privileges, table/function ownership and service-role/table-owner RLS bypass implications.
-- [ ] Inventory storage buckets, storage.objects policies, public/private flags, size/MIME restrictions, existing object metadata and any external URL exposure.
-- [ ] Inspect Auth settings relevant to signups, sessions, MFA, email/phone verification, hooks and user deletion/session revocation.
-- [ ] Capture a protected backup/restore point before any future hosted migration. Verify restore procedure in an isolated environment.
+- [x] Confirm project/ref, PostgreSQL version, Data API exposed schemas/tables/functions, automatic exposure setting, extra search path, max rows, and installed extensions.
+- [x] Inventory application relations, public types, indexes, constraints, grants, RLS policies, functions, event triggers, storage buckets/policies, relevant roles and public schema privileges/default ACLs.
+- [x] Inspect `public.rls_auto_enable()`: definition, owner, SECURITY DEFINER flag, search_path, effective ACL, dependencies, dynamic SQL, and exception handling.
+- [x] Inspect `ensure_rls`: event type, tag filter, enabled state, target function, and owner.
+- [x] Inspect public schema CREATE privileges and service-role/table-owner RLS bypass implications.
+- [x] Review visible Auth signup/email-confirmation settings, session limitations, visible rate limits, CAPTCHA/leaked-password protection, and URL configuration from owner-provided Dashboard screenshots.
+- [x] Inspect full Auth Providers inventory: Email enabled; Phone, SAML 2.0, Web3 and all listed third-party/custom providers disabled/not configured as reported.
+- [ ] Inspect remaining below-the-fold rate-limit settings (including Web3) and verify production email delivery/provider configuration.
+- [ ] Optional diagnostic only: run the local PostgreSQL event-trigger rehearsal in `docs/LOCAL_SECURITY_REHEARSAL.md`. This is not a prerequisite for application development or the first migration because every migration will explicitly enable RLS and assert the result.
+- [ ] Review hosted DDL-role reachability and HTTP PostgREST RPC behavior only if a future change to the existing event trigger/function is proposed. No trigger/ACL change is currently planned.
+- [ ] Capture and verify a protected backup/restore point before any future hosted migration.
 
-No object, grant, trigger, policy or function is to be changed as part of this inspection. The prior supplied facts about the event-trigger function remain unverified until this checklist is completed.
+**Read-only result:** No application relations or storage buckets existed in the inspected project. The existing `ensure_rls` event trigger and `rls_auto_enable()` function were not modified. The function's exception handler logs failures without re-raising; treat this as a fail-open risk until isolated testing establishes the exact failure behavior. Dashboard showed automatic table exposure OFF and 0 of 1 functions exposed. Do not infer that database EXECUTE ACLs and Data API exposure are the same control.
 
-## 4. Logical migration batches
+No object, grant, trigger, policy, or function was changed during the audit. The project remains **NO-GO for hosted production migrations** until the owner and legal/business gates below are closed. The optional local rehearsal is not a blocker. Application-shell development, migration drafting, and local schema/policy tests may proceed without changing the hosted project.
+
+## 4. Zero-cost local security rehearsal
+
+A disposable PostgreSQL 17 Docker fixture is available at `docker-compose.security-rehearsal.yml`, with SQL probes at `supabase/tests/event_trigger_security_rehearsal.sql`. It is an optional diagnostic for the existing managed event trigger, not a required project milestone. It is intentionally not run as part of the normal build path. Regardless of trigger behavior, each application migration must explicitly enable RLS on every public application table, create reviewed policies, apply least-privilege grants, and run catalog assertions.
+
+## 5. Logical migration batches
 
 Use reviewed timestamped migrations generated with the installed Supabase CLI version and confirm its behavior from --help. Each batch is applied/tested on a disposable local stack or isolated Supabase branch first. RLS, privileges and catalog assertions belong in the same migration as each public table.
 
@@ -67,7 +85,7 @@ Use reviewed timestamped migrations generated with the installed Supabase CLI ve
 
 Avoid one giant migration. Respect FK dependency order and avoid circular FKs. Existing organization_change_requests points to approval_workflows; typed subjects point to the workflow. Certificates point to file_records; file_records must not also point back to certificates. Document deferred constraints only if an actual necessity appears.
 
-## 5. RLS and grants gate
+## 6. RLS and grants gate
 
 - [ ] Every table in exposed public has RLS enabled before Data API privileges are granted; no default-open policy.
 - [ ] Grant only required SELECT/INSERT/UPDATE/DELETE operations per table. For UPDATE, define SELECT visibility plus both USING and WITH CHECK; constrain immutable columns with privileges/trusted functions.
@@ -81,7 +99,7 @@ Avoid one giant migration. Respect FK dependency order and avoid circular FKs. E
 - [ ] Review role ownership, postgres/service-role bypass, FORCE RLS behavior and SECURITY DEFINER execution. Default to invoker; any definer has fixed safe search_path, schema-qualified objects, no dynamic SQL, reason, owner review and minimal EXECUTE grants.
 - [ ] Catalog CI check fails if any exposed base table lacks RLS, policy/grant review, or safe view settings.
 
-## 6. Trusted functions and transaction requirements
+## 7. Trusted functions and transaction requirements
 
 Implement Edge Functions or tightly reviewed database functions for:
 
@@ -148,7 +166,7 @@ Run in isolated PostgreSQL 17/Supabase local stack and staging branch before rel
 
 ## 10. Phase 1B go/no-go
 
-**Not ready for production migrations yet.** The design now has the missing submission/guardian/India/tax/payment structures, but Phase 1B remains blocked until: owner approvals in the decision register; India legal/privacy, GST and records-retention sign-off; gateway choice/configuration (or an explicit no-payment first slice); live read-only Supabase catalog inspection including public.rls_auto_enable()/ensure_rls; and a staged RLS/storage test plan. Design-only work can proceed on migration drafts after these decisions; no hosted SQL or deployment until all gates are green.
+**Not ready for hosted production migrations yet.** The design now has the submission/guardian/India/tax/payment structures. Hosted schema changes remain gated on the applicable owner approvals; India legal/privacy, GST and records-retention sign-off for affected domains; an explicit first-slice scope (including whether finance/payments are excluded); the completed read-only catalog audit; and a staged RLS/storage test plan. The local event-trigger rehearsal is optional and is not a gate. Frontend shell work, local schema drafting, and isolated authorization tests can proceed; no hosted SQL or deployment until the relevant gates are approved.
 
 
 ## 8. Cross-document consistency audit

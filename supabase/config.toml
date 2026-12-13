@@ -2,20 +2,95 @@ project_id = "nqautevgnztparltgcup"
 
 [api]
 enabled = true
-port = 54321
+port = 54331
 schemas = ["public", "graphql_public"]
 extra_search_path = ["public", "extensions"]
 max_rows = 1000
 
 [db]
-port = 54322
+port = 54332
 major_version = 17
 
 [studio]
 enabled = true
-port = 54323
+port = 54333
+
+[local_smtp]
+enabled = true
+port = 54334
+
+[analytics]
+enabled = true
+port = 54337
 
 [auth]
 enabled = true
+enable_signup = false
 site_url = "http://localhost:5173"
 additional_redirect_urls = ["http://localhost:5173"]
+
+[functions.super-admin-bootstrap]
+enabled = true
+verify_jwt = true
+import_map = "./functions/super-admin-bootstrap/deno.json"
+entrypoint = "./functions/super-admin-bootstrap/index.ts"
+
+[functions.provision-invitation]
+enabled = true
+verify_jwt = true
+import_map = "./functions/provision-invitation/deno.json"
+entrypoint = "./functions/provision-invitation/index.ts"
+
+[functions.accept-invitation]
+enabled = true
+verify_jwt = true
+import_map = "./functions/accept-invitation/deno.json"
+entrypoint = "./functions/accept-invitation/index.ts"
+
+[functions.access-context]
+enabled = true
+verify_jwt = true
+import_map = "./functions/access-context/deno.json"
+entrypoint = "./functions/access-context/index.ts"
+
+[functions.access-change]
+enabled = true
+verify_jwt = true
+import_map = "./functions/access-change/deno.json"
+entrypoint = "./functions/access-change/index.ts"
+
+[functions.admin-id-auth]
+enabled = true
+verify_jwt = true
+import_map = "./functions/admin-id-auth/deno.json"
+entrypoint = "./functions/admin-id-auth/index.ts"
+
+[functions.admin-id-recover]
+enabled = true
+verify_jwt = true
+import_map = "./functions/admin-id-recover/deno.json"
+entrypoint = "./functions/admin-id-recover/index.ts"
+
+[functions.admin-activation]
+enabled = true
+verify_jwt = true
+import_map = "./functions/admin-activation/deno.json"
+entrypoint = "./functions/admin-activation/index.ts"
+
+[functions.admin-activation-otp]
+enabled = true
+verify_jwt = false
+import_map = "./functions/admin-activation-otp/deno.json"
+entrypoint = "./functions/admin-activation-otp/index.ts"
+
+[functions.staging-user-provision]
+enabled = true
+verify_jwt = true
+import_map = "./functions/staging-user-provision/deno.json"
+entrypoint = "./functions/staging-user-provision/index.ts"
+
+[functions.complete-first-login]
+enabled = true
+verify_jwt = true
+import_map = "./functions/complete-first-login/deno.json"
+entrypoint = "./functions/complete-first-login/index.ts"

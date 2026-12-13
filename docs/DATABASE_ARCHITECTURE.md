@@ -1,6 +1,6 @@
 # Database architecture and authorization design
 
-**Status:** Phase 1A proposal only. No schema, policies, grants, or functions in this document have been applied to Supabase.  
+**Status:** Phase 1A product schema remains proposed; the limited Phase 1B tenant/security slice described below exists only as a migration in this repository and a disposable local database. No application objects have been applied to hosted Supabase.
 **System:** Ethical Learner Management OS, independent project nqautevgnztparltgcup. Never share the public website/admin database or credentials.
 
 ## 1. Design goals and boundaries
@@ -47,31 +47,55 @@ Policy review rules:
 
 ### Helper functions and SECURITY DEFINER
 
-Avoid helpers when a policy can safely use direct, indexed predicates. If policy logic needs an authoritative role lookup that would otherwise recurse through RLS on role_assignments, the only proposed SECURITY DEFINER helper is a boolean app_private.actor_has_role(institution_id, branch_id, allowed_roles) that:
+Avoid helpers where direct, indexed policy predicates are safe. The Phase 1B migration includes boolean `app_private` authorization helpers because querying the protected membership, role, mentor-assignment and enrollment tables from policies would otherwise recurse. They derive identity from `auth.uid()`, expose no caller-selected subject ID, use no dynamic SQL, schema-qualify application objects, and fix `search_path` to `pg_catalog, pg_temp`. The migration revokes default PUBLIC/anon/authenticated execution before granting only the authenticated execution needed by policies; the schema is not in the PostgREST exposed-schema list. Public mutation functions have narrower authenticated grants. They are a documented implementation choice for this slice, still subject to catalog/ownership review before hosted use. Any new SECURITY DEFINER routine requires a written necessity, safe search path, minimal return surface, explicit grants, and dedicated security review.
 
-- derives the actor only from auth.uid() (no caller-supplied user id);
-- reads only the minimum role-assignment columns and returns only a boolean;
-- uses no dynamic SQL, has a fixed safe search_path = pg_catalog, auth, and schema-qualifies application objects;
-- is owned by a tightly controlled database role, has EXECUTE revoked from PUBLIC, anon, and service_role, and is granted only to authenticated if needed by policies;
-- is tested for null, inactive, expired, platform-scope, institution-scope, branch-scope, and cross-tenant cases.
+## 4. Existing public.rls_auto_enable() and ensure_rls — live audit
 
-This helper is a proposal, not an implementation. Reconsider if a non-definer design avoids recursive RLS without exposing role rows or creating unsafe JWT staleness. Any future SECURITY DEFINER routine requires a written necessity, fixed safe search path, minimal return surface, explicit grants, and a dedicated security review.
+A read-only Supabase catalog inspection was completed on 2026-12-13 for project `nqautevgnztparltgcup`. The full configuration record is in [PHASE_1B_LIVE_SUPABASE_AUDIT.md](PHASE_1B_LIVE_SUPABASE_AUDIT.md).
 
-## 4. Existing public.rls_auto_enable() and ensure_rls
+Observed facts:
 
-The following are observations supplied for this design: live PostgreSQL is 17; public.rls_auto_enable() is SECURITY DEFINER, EXECUTE is granted to anon and authenticated, and enabled event trigger ensure_rls is attached to it. They have not been independently verified in the project catalog during this phase because no Supabase database connector/session is available here. Do not treat the assumed function body, event type, owner, search path, grants, or dependencies as known.
+- PostgreSQL 17.12; no application relations, public policies, custom public types, indexes, constraints, storage buckets, or storage policies existed at audit time.
+- `public.rls_auto_enable()` is owned by `postgres`, returns `event_trigger`, is SECURITY DEFINER, and has `search_path=pg_catalog`.
+- Enabled event trigger `ensure_rls` is attached to `ddl_command_end` for `CREATE TABLE`, `CREATE TABLE AS`, and `SELECT INTO`.
+- The function filters DDL commands to public table/partitioned-table objects and runs `ALTER TABLE ... ENABLE ROW LEVEL SECURITY`.
+- The function catches `WHEN OTHERS` and logs rather than re-raising. This is a fail-open concern: table-creation DDL could succeed even if automatic RLS enabling fails.
+- Effective function privileges include PUBLIC EXECUTE; the Security Advisor reported anon/authenticated SECURITY DEFINER execute warnings. The Data API Dashboard showed 0 of 1 public functions exposed.
+- A direct SQL invocation was rejected with PostgreSQL's trigger-only function error. This does not prove an HTTP PostgREST RPC attempt is impossible.
 
-An event trigger runs on configured DDL events; it is not an ordinary RPC endpoint. An EXECUTE grant alone does not establish that an untrusted caller can invoke its body directly. The practical risk depends on which DDL events/tags it handles, who can issue those DDL commands, its owner privileges, body, search path, dynamic SQL, and whether it does anything beyond enabling RLS. A narrowly scoped auto-enable routine may be a useful fail-closed guard: RLS without policies blocks ordinary API roles. It does not prove that policies are correct, prevent owner/service-role bypass, or protect storage.
+**Disposition:** No production change is authorized from these observations alone. Do not blindly drop/disable the trigger or revoke EXECUTE. Reproduce the behavior in a disposable local Supabase stack or isolated branch; test DDL roles, trigger firing, exception/failure behavior, PostgREST reachability and the effect of any ACL change. Then choose a least-privilege remediation with a rollback plan.
 
-**Safe remediation plan (read-only inspection first; no changes in Phase 1A):**
-
-1. Record a protected backup and inspect catalog facts in a read-only session: exact pg_get_functiondef, function owner, prosecdef, proconfig (search_path), ACL expanded to grantee names, event-trigger event/tags/enabled state/function OID, schema CREATE privileges, dependencies, and existing public-table RLS/force-RLS state. Do not copy secrets or learner rows into issue logs.
-2. Review the body for dynamic SQL, identifier quoting, unqualified object resolution, caller-controlled inputs, exception swallowing, unintended schemas/tables, and whether it only enables RLS. Confirm which roles can create affected objects and who owns them. Treat function text and trigger metadata as security-sensitive.
-3. In a disposable local Supabase instance or isolated project branch, reproduce current behavior and test migration/service workflows with the trigger enabled. Verify that tables become RLS-enabled and remain inaccessible to anon/authenticated until explicit policies exist. Test trigger behavior after changing grants.
-4. Design explicit RLS statements plus a migration/CI catalog check. If the trigger is sound and useful, retain it and least-privilege its grants only after demonstrating that revocation does not break event-trigger execution. If unsafe or redundant, replace it with the explicit migration guard first.
-5. Only in a separately reviewed, approved migration, alter grants/function/trigger in a transaction where supported, with a documented rollback and monitoring plan. Do not drop or disable ensure_rls before a tested replacement is active. Confirm owner and event-trigger permissions with Supabase/PostgreSQL documentation and a staging rehearsal.
+Regardless of whether the event trigger is retained, every migration must explicitly enable RLS on each exposed application table, create reviewed policies, apply least-privilege grants, and run catalog assertions. The trigger is not a substitute for migration checks, correct policies, FORCE RLS review, or protection against owner/service-role bypass.
 
 ## 5. Trusted server operations
+
+## 6. Phase 1B Tenant & Security Foundation implementation slice
+
+The local-only migration `supabase/migrations/20261212203302_tenant_security_foundation.sql` implements a limited foundation slice, not the full 60-table product schema: `institutions`, `branches`, `user_profiles`, `institution_memberships`, `branch_memberships`, `role_assignments`, `student_profiles`, `batches`, `enrollments`, `mentor_assignments`, `invitations`, `access_change_requests`, `provisioning_events`, and `audit_events`. The migration is un-applied to hosted Supabase. Dependency order and complete columns/keys/indexes are in `ENTITY_RELATIONSHIP_DESIGN.md` under “Phase 1B implemented slice”; other module tables remain proposed.
+
+All slice tables have RLS enabled before the authenticated SELECT grant. There are no direct browser DML grants. Policies and boolean helpers derive identity from `auth.uid()`, active membership/role rows, tenant foreign keys, and exact mentor assignment/enrollment. Finance sees tenant/institution metadata but receives no learner-profile, enrollment, or academic access in this foundation. Students see only own rows where explicitly granted; no student provisioning exists yet. These are defense-in-depth restrictions; course, finance, guardian, communications and file policies are not implemented until their tables exist.
+
+`app_private` helpers are `SECURITY DEFINER` only to make non-recursive authoritative membership/assignment lookups from RLS possible. They use `SET search_path = pg_catalog, pg_temp`, schema-qualified objects, no dynamic SQL, derive the actor from `auth.uid()`, and return booleans. The public mutation RPCs `request_invitation`, `record_invitation_delivery`, `accept_invitation`, `revoke_invitation`, `request_access_change`, and `decide_access_change` are narrow transactional boundaries with fixed search paths, explicit PUBLIC/anon revokes, authenticated-only execution, and audited state transitions. `get_current_access_context` is SECURITY INVOKER. Reassess ownership, grants and PostgREST reachability in the local catalog test and before any hosted migration. Avoid adding Definer functions for convenience.
+
+Onboarding is invitation-only; see `PHASE_1B_ONBOARDING_DECISION.md`. Public signup is disabled only in local Supabase config. A student invitation is rejected until admissions approval and student-profile provisioning ship. Unused invitations can be revoked through the audited admin RPC. The Auth Admin call is a saga outside the SQL transaction; delivery failure is persisted and requires an operator-reviewed retry/cancel procedure. For an already-confirmed Auth account, Supabase's invite API reports an existing-email error; the Edge Function leaves the invitation pending without claiming email delivery, and the recipient must sign in and accept. The identity link is made by the database from `auth.uid()` plus the confirmed `auth.users.email`, not an Auth Admin lookup, client-supplied user ID or metadata. The server derives authorization from the caller JWT and database; its privileged Auth client remains runtime-only. There is no privileged browser credential.
+
+### Phase 1B.1 existing-account linking closure
+
+`20261213120000_existing_account_invitation_acceptance.sql` adds two authenticated-only SECURITY DEFINER functions. `get_invitation_context(uuid)` joins only the requested invitation to its institution/branch labels and requested role, and returns it only when the caller's Auth email is confirmed and equals the invitation's normalized target email. `accept_invitation_by_identity(uuid)` derives `auth.uid()`, confirms the email in `auth.users`, locks the invitation row, checks expiry/revocation/use and tenant membership uniqueness, then creates a pending membership and branch membership if this is an existing-account invitation still in `delivery_pending`. It delegates to the existing transactional accept RPC, which activates only the requested role and writes audit/provisioning events. Repeated acceptance is idempotently rejected as `already_used`; concurrent acceptances serialize on the invitation lock. A known-ID email mismatch is recorded once as a redacted rejected audit event. The function exposes neither user lookup nor caller-selected roles. Both functions fix `search_path` to `pg_catalog, pg_temp`, use schema-qualified relations, and have PUBLIC/anon execution revoked with explicit authenticated grants. They are Definer because they must read `auth.users` and perform the atomic membership/link operation beyond direct client DML; this reason and the minimal return surface are documented here.
+
+The local authenticated access-management interface reads invitations, branches, memberships, change requests and audit entries through the caller-JWT Supabase client inside `access-change`; RLS remains the row filter. Decisions call the existing `decide_access_change` RPC. The frontend hides access management without a server-returned active admin role, but the UI check is not authorization. Existing-account invitation notification is not provided; until a reviewed provider delivery path exists, the admin must notify the recipient out of band. This and hosted Auth callback/password/email templates are release blockers.
+
+### Operations intentionally deferred
+
+The first slice has no institution/branch creation workflow, student admission workflow, super-admin self-service provisioning, break-glass implementation, storage bucket, or financial tables. Institution and bootstrap creation require a controlled operator runbook with dual control. Role changes are requested by an authorized admin and decided by a different in-scope admin; requester/target cannot decide. `super_admin` and `student` roles are excluded from these RPCs. Super-admin dual control, emergency access expiration/review, and session revocation need a separate operational mechanism before production. Refund thresholds, admission approvals, certificate approvals/revocations and student-specific consent workflows remain gated on their domain tables and institutional decisions.
+
+Local checks and known gaps are tracked in `PHASE_1B_READINESS.md`; no hosted SQL, Auth setting, grant, trigger, function or bucket has been changed.
+
+### Migration and rollback procedure
+
+For local rehearsal, run `npx supabase start`, then `npx supabase db reset` to recreate only this worktree's disposable local database and apply its ordered migrations. This command deletes local database contents; do not use it against a remote target. Run `npm run test:security`, `npx supabase db lint --schema public,app_private --fail-on warning`, and `npx supabase config validate`. Stop this local stack with `npx supabase stop`.
+
+No production migration or down-migration is approved. Before a later hosted rollout, confirm target project/ref, capture and restore-test a protected backup, review the migration and catalog differences, and require explicit release approval. Prefer a forward corrective migration. If rollback is required before meaningful writes, restore the verified pre-migration backup through the approved operator procedure; do not drop tenant data or event history as a shortcut. After live writes, a rollback plan must account for data written under the new model and cannot be assumed safe from a schema-down script alone.
 
 Use authenticated Edge Functions or another controlled server runtime for:
 

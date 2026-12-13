@@ -1,6 +1,6 @@
 # Role and permission matrix
 
-**Status:** Proposed least-privilege capabilities for Phase 1A; not SQL grants or policies. Every permission remains constrained by institution/branch scope, record relationship, workflow state, and data classification. No role grants itself. The authoritative role source is a protected database assignment provisioned by a trusted operation, never raw_user_meta_data.
+**Status:** The full matrix is the approved Phase 1A capability design, not blanket grants. A limited Phase 1B subset is enforced in the local migration; see the implementation boundary addendum at the end. Every permission remains constrained by institution/branch scope, record relationship, workflow state, and data classification. No role grants itself. The authoritative role source is protected database assignments, never raw_user_meta_data.
 
 ## Scope model
 
@@ -41,6 +41,10 @@ Legend: **Own** = self-only; **Assigned** = assigned batch or explicit scope; **
 | Audit logs | Restricted audited reader | Scoped read only | — | Finance audit subset if assigned | — | — |
 | Storage files | Same scope as parent; break-glass logged | Same scope as parent | Application file scope | Finance file scope | Assigned-batch submissions only | Own files and permitted shared course material |
 
+## Student onboarding implementation note
+
+Student role invitations are branch-only and created by an institution administrator. The invitee must accept through the identity-verified invitation flow. An approved admission application can then be converted by authorized admissions/admin staff into a linked student profile and batch enrollment. A staff-managed guardian relationship and purpose-specific consent register is now implemented through audited, role-checked RPCs. It requires evidence references and preserves withdrawals, but does not establish legal compliance, create guardian accounts, grant guardian access, or replace legal review and child privacy policy.
+
 ## Workflow and separation-of-duties rules
 
 - **Admissions:** intake staff can create/update draft applications. A reviewer with assigned scope decides. The applicant cannot approve. Conversion to a student profile and enrollment is a trusted transaction; preserve the application record and link it.
@@ -80,8 +84,8 @@ Before turning this matrix into policies, approve the super-admin break-glass mo
 | Assignment submissions and attempts | Break-glass only | Scoped oversight | — | — | Assigned batch read/grade/feedback | Own attempts, files, requests and published reviews only |
 | Deadline/resubmission requests | Break-glass audit | Scoped exception review | — | — | Assigned batch decide within policy | Request own only |
 | Academic appeal | Break-glass audit | Independent scoped reviewer | — | — | Assigned reviewer only when not original grader | Appeal own published result; read own outcome |
-| Guardian relationship/consent | Audited support only | Scoped verify/manage | Admissions verify at intake if assigned | — | No guardian contact/consent by default | Own, and may authorize specific guardian access where legally/operationally valid |
-| Guardian delegated view | No blanket access | Review/revoke within scope | Application-only when assigned | Invoice scope only if explicitly granted | No access unless separately approved and needed | Student's own access remains intact |
+| Guardian relationship/consent | Audited support only | Scoped verify/manage | Admissions verify at intake if assigned | — | No guardian contact/consent by default | No current guardian delegation or guardian account access; learner data remains self-only |
+| Guardian delegated view | No blanket access | Review/revoke within scope | Application-only when assigned | Invoice scope only if explicitly granted | Not implemented; no guardian access is currently granted | Student's own access remains intact |
 | Identity/accommodation data | Break-glass audited | Minimum designated admin | Intake verification only | — | Only individually granted need-to-know access | Own permitted records |
 | GST/tax configuration | Audited support | Scoped manage after approval | — | Scoped configure/reconcile | — | Own issued invoice tax summary only |
 | Payment gateway configuration | — | Scoped request/approve | — | Scoped request/reconcile | — | — |
@@ -91,3 +95,15 @@ A guardian is **not** a seventh application role. A guardian profile/relationshi
 Students may read their own submission attempts and uploaded files and only published grade reviews. They cannot change server-received timestamps, late flags, attempt numbers, deadline snapshots, score, grader, review publication, workflow state, or another learner's row. Mentors require both the live mentor role/scope and the exact active batch assignment for every operation. No direct browser write to grades, appeals decisions, exception decisions, or assignment policy.
 
 India defaults: INR/paise, UTC storage with Asia/Kolkata default and branch override, E.164 phone numbers with +91 as initial UI default, and payments disabled until an Indian gateway is configured server-side. GST and DPDP treatment are institution-/purpose-specific; see the decision register and classification document.
+# Phase 1B implemented boundary
+
+The local migration implements read-only RLS for tenant foundation tables and no authenticated table DML. Writes go through authenticated RPCs with caller-JWT checks. `admin` can request staff invitations and role/membership changes only in assigned institution/branch scope. A distinct in-scope admin decides a role-change request; requester and target are ineligible. Invitations create admissions, finance, mentor or student assignments after matched-email acceptance; student invitations are branch-only and used in the approved-admission conversion workflow. Existing confirmed Auth accounts can accept only after signing in as the exact confirmed invitation email; `accept_invitation_by_identity` uses the server's Auth subject/email and persisted requested role. No client can choose a role or target Auth user id. No RPC can grant `super_admin`; a student role is assigned only through a branch-scoped, identity-verified student invitation. `finance` has no learner/academic profile access in this slice. A mentor's access is only active assigned batches plus learners with active enrollment in those batches. A student identity is limited to own explicitly linked rows and active institution membership; student onboarding is supported through branch-scoped invitation acceptance and audited approved-application conversion.
+
+The implementation does not provide guardian accounts, guardian delegated-view grants, file access or break-glass access. Institution/branch provisioning, refund approval, document access and external identity-proof verification remain separately gated; a role label alone never grants broader tenant access.
+
+The local access-management interface shows invitation, membership, approval and audit data through JWT-authenticated Edge requests; PostgreSQL RLS limits visible rows. It offers invitation/revocation and scoped access-change workflows; the database remains authoritative for branch scope, role constraints, self/target separation and approval rights. Provider-dependent invitation delivery, hosted Auth settings, high-risk MFA/step-up, and domain modules are not production enabled. When an existing account is invited, the interface states that no invitation email was sent and requires out-of-band notice until a reviewed delivery provider is configured.
+
+
+## Phase 1Q guardian consent register implementation boundary
+
+The feature branch adds branch-scoped guardian relationship records and purpose-specific consent records for education updates, attendance, assessment results, child safety and billing. Admin/admissions staff create relationship records; a different authorized staff member must verify them with a reference to approved external evidence. Staff record the notice version/method/basis and may withdraw consent or revoke a relationship; expiry and revocation transitions are audited. Direct browser INSERT/UPDATE/DELETE is revoked; all changes use scoped security-definer RPCs and redacted audit events. No identity-document images or document contents are stored in this register. It does not create a guardian login, portal, data-sharing grant or notification entitlement. Age/lawful-guardian basis, notice text, verification process, retention and legal effect require institutional policy and counsel review before real learner data is collected.

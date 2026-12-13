@@ -1,0 +1,4 @@
+-- Compatibility marker for the staging migration version already recorded remotely.
+-- The direct temporary-password onboarding implementation is maintained in
+-- 20261216220000_direct_temporary_password_onboarding.sql so it runs after
+-- the existing staging role and Login ID migrations in clean local databases.

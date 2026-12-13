@@ -1,6 +1,6 @@
 # Entity relationship and table catalog
 
-**Status:** Proposed logical schema only. No SQL, tables, or RLS policies have been created. Types below are PostgreSQL-style proposals.
+**Status:** The full logical schema below remains a proposal. A limited 14-table Phase 1B slice now exists in a local-only migration and disposable local database; no application objects have been applied to hosted Supabase. See the Phase 1B implemented-slice addendum at the end. Types below are PostgreSQL-style proposals unless mapped to that migration.
 
 ## Conventions
 
@@ -301,3 +301,25 @@ For India privacy assumptions see the official Act, commencement notification an
 These definitions are logical design, not executable SQL. Before migration authoring, verify each child FK references a declared PK/UNIQUE candidate key with identical column order; index every referencing FK for its access path. Tenant identity is always part of child references to tenant-owned parents. Branch-sensitive children (attempts, submissions, reviews, refunds, certificates, scoped messages) carry institution_id and branch_id and reference the matching parent's composite candidate key. Do not rely on a composite FK whose nullable component can bypass matching. Require branch_id for operational approval workflows and their children; reserve null scope for explicitly platform- or institution-wide records, with separately modeled constraints and trusted atomic creation. Workflow type and typed child must agree, and child workflow_id is unique. Circular references between typed requests and workflows are intentional but must be inserted in a single trusted transaction with deferred constraints or a staged nullable link; document exact migration order before implementation. Avoid cascade deletion for academic, consent, finance, approval, certificate, and audit history.
 
 The complete table count is 60 proposed application tables (excluding Supabase-managed auth/storage catalog objects).
+# Phase 1B implemented slice
+
+The local-only migration currently implements 14 of the proposed 60 tables. This is not a reduction or approval of the full target inventory. The complete proposal remains below. `institutions` and `branches` establish the tenant tree; Auth user IDs anchor profile and membership records; `institution_memberships` is the institution relationship; branch memberships and role assignments have tenant-aware composite keys; learner enrollment is joined through an institution/branch-owned batch; mentor assignment is checked against exact batch and enrollment. Provisioning/audit events retain tenant scope and reference a specific workflow object. All keys/indexes and column semantics are defined directly in migration `20261212203302_tenant_security_foundation.sql`; cross-table FK integrity uses `(id, institution_id[, branch_id, user_id])` candidate keys to prevent cross-tenant references.
+
+| Table | Primary key | Tenant relation and purpose |
+|---|---|---|
+| institutions | id | Root tenant, display name, slug, status and timezone. |
+| branches | id | Institution-owned branch; unique tenant slug and `(id,institution_id)` target key. |
+| user_profiles | user_id | Minimal application display profile linked to Supabase Auth. |
+| institution_memberships | id | User's lifecycle state in one institution; unique institution/user. |
+| branch_memberships | id | User's lifecycle state in one branch; composite FKs enforce institution and membership match. |
+| role_assignments | id | Server-managed role, scope, lifecycle and assigning actor; excludes invalid role/scope combinations. |
+| student_profiles | id | Minimal learner record linked optionally to Auth identity and tenant/branch. |
+| batches | id | Institution/branch learning cohort and status. |
+| enrollments | id | Student-to-batch relationship with matching tenant/branch and lifecycle dates. |
+| mentor_assignments | id | Mentor-to-batch assignment with active interval and branch membership. |
+| invitations | id | Normalized target email, requested role/scope, requester, delivery/acceptance lifecycle and expiry. |
+| access_change_requests | id | Idempotent role or membership change request, target, requester, decision, scope and result. |
+| provisioning_events | id | Append-only invitation/access-provisioning event references. |
+| audit_events | id | Append-only security/administrative action evidence with actor, scope, request ID, outcome and reason code. |
+
+Index definitions, including partial active-target indexes and access paths used by RLS, are declared adjacent to these tables in the migration. See migration source for exact column types/defaults/check constraints and FK names; any alteration requires a matching update to the table catalog and security tests. Unimplemented target entities (including admissions applications, finance, guardians/minor consents, assignments/submissions, certificates, files/storage and communication) remain proposal-only. Avoid cyclic FKs: use one-way workflow references and add back-links only when there is a reviewed necessity.
