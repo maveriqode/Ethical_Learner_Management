@@ -169,8 +169,7 @@ SELECT ok(position('i.status=''active''' in pg_get_functiondef('public.get_curre
 
 SELECT ok(NOT has_table_privilege('authenticated','public.fee_receipts','UPDATE'),'manual receipts are append-only for authenticated clients');
 SELECT ok(NOT has_table_privilege('authenticated','public.fee_receipts','DELETE'),'manual receipts cannot be deleted by authenticated clients');
-SELECT ok(position('PERFORM 1 FROM public.fee_invoices' in pg_get_functiondef('public.record_fee_refund(uuid,text)'::regprocedure))>0
-  AND position('FOR UPDATE' in pg_get_functiondef('public.record_fee_refund(uuid,text)'::regprocedure))>0,
+SELECT ok(pg_get_functiondef('public.record_fee_refund(uuid,text)'::regprocedure) LIKE '%FROM public.fee_invoices%FOR UPDATE%',
   'manual refund processing serializes against concurrent refund reservations');
 
 SELECT * FROM finish();
