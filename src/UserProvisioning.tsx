@@ -12,7 +12,7 @@ type Credentials={loginId:string;password:string;displayName:string;role:string}
 type PendingAccount={userId:string;institutionId:string;branchId:string|null;role:ProvisionRole;displayName:string};
 const roleNames:Record<string,string>={admin:"Institution Admin",admissions:"Staff · Admissions",finance:"Staff · Finance",mentor:"Teacher / Mentor",student:"Student"};
 const roleLabel=(role:string)=>roleNames[role]??role;
-const safeError=(message:string)=>message.includes("account_already_exists")?"This email already has an Auth account. Use its existing credentials or the verified onboarding workflow; this tool will not overwrite an existing identity.":message.includes("staging_workflow_disabled")?"Temporary account provisioning is disabled outside the staging project.":message.includes("not_authorized")?"Your account does not have permission to manage users in this institution.": "The account operation could not be completed. Check your permissions and try again.";
+const safeError=(message:string)=>message.includes("account_already_exists")?"This email already has an Auth account. Use the verified existing-account attachment action.":message.includes("verified_existing_account_required")?"No confirmed Auth account was found for this exact email. Verify the address and try again.":message.includes("existing_account_attachment_not_authorized")?"Only an authorized Super Admin can attach this existing account to an active institution.":message.includes("staging_workflow_disabled")?"Temporary account provisioning is disabled outside the staging project.":message.includes("not_authorized")?"Your account does not have permission to manage users in this institution.": "The account operation could not be completed. Check your permissions and try again.";
 
 export default function UserProvisioning({user,access,onBack}:{user:User;access:AccessContext|null;onBack:()=>void}){
   const isSuperAdmin=Boolean(access?.platformRoles?.some(r=>r.role==="super_admin"&&r.status==="active"));
@@ -81,6 +81,23 @@ export default function UserProvisioning({user,access,onBack}:{user:User;access:
       setNotice("Auth account created but not activated. Confirm the email address manually in Supabase Auth → Users, then finalize this account below.");
       setDisplayName("");setEmail("");setBranchId("");
     }catch(cause){setError(safeError(cause instanceof Error?cause.message:"account_creation_failed"));}
+    finally{setBusy(false);}
+  }
+  async function attachExistingAccount(){
+    if(!isSuperAdmin||role!=="admin"||!institutionId)return;
+    setBusy(true);setError("");setNotice("");setCredentials(null);setPendingAccount(null);
+    try{
+      const cleanName=displayName.trim();
+      const normalizedEmail=email.trim().toLowerCase();
+      const {data,error:invokeError}=await getSupabaseClient().functions.invoke("staging-user-provision",{
+        body:{action:"attach-existing",institutionId,branchId:null,role:"admin",email:normalizedEmail,displayName:cleanName}
+      });
+      if(invokeError||!data?.loginId)throw new Error(data?.error??invokeError?.message??"existing_account_attachment_failed");
+      setCredentials({loginId:data.loginId,password:"",displayName:cleanName,role:roleLabel("admin")});
+      setDisplayName("");setEmail("");
+      setNotice("Existing verified Auth account attached as Institution Admin. Its existing password was not changed. Ask the account owner to sign in using their existing password.");
+      await loadScope(institutionId);
+    }catch(cause){setError(safeError(cause instanceof Error?cause.message:"existing_account_attachment_failed"));}
     finally{setBusy(false);}
   }
   async function finalizeAccount(){
@@ -152,13 +169,14 @@ export default function UserProvisioning({user,access,onBack}:{user:User;access:
           <label>Branch{needsBranch?" · required":" · optional"}<select disabled={!branchAllowed} value={branchId} onChange={e=>setBranchId(e.target.value)} required={needsBranch}><option value=""> {needsBranch?"Select branch":"Institution-wide access"} </option>{branches.map(b=><option key={b.id} value={b.id}>{b.display_name}</option>)}</select></label>
           <div className="academic-help">Institution Admin accounts can only be created by Super Admin. Institution Admins can create admissions staff, finance staff, teachers/mentors and students inside their own institution.</div>
           <button className="access-submit" disabled={busy||loading||!institutionId||(needsBranch&&!branchId)}>{busy?<LoaderCircle className="spin" size={16}/>:<Plus size={16}/>} Create account</button>
+          {isSuperAdmin&&role==="admin"&&<button type="button" className="access-refresh" style={{gridColumn:"1/-1",justifyContent:"center",minHeight:42}} disabled={busy||loading||!institutionId||displayName.trim().length<2||!/^\\S+@\\S+\\.\\S+$/.test(email.trim())} onClick={()=>void attachExistingAccount()}><ShieldCheck size={15}/> Attach existing verified account</button>}
         </form>
       </section>
       {credentials&&<section className="access-card" style={{marginBottom:18,border:"1px solid var(--accent,#8b7cff)"}}>
         <div className="access-card-heading"><div><span className="access-card-icon access-icon-blue"><KeyRound size={17}/></span><div><h2>One-time login credentials</h2><p>{credentials.displayName} · {credentials.role}</p></div></div></div>
         <div className="access-form">
           <label>Login ID<div style={{display:"flex",gap:8}}><input readOnly value={credentials.loginId}/><button type="button" className="access-refresh" onClick={()=>void copy(credentials.loginId,"Login ID")}><Copy size={15}/> Copy</button></div></label>
-          <label>Temporary password<div style={{display:"flex",gap:8}}><input readOnly value={credentials.password}/><button type="button" className="access-refresh" onClick={()=>void copy(credentials.password,"Temporary password")}><Copy size={15}/> Copy</button></div></label>
+          {credentials.password?<label>Temporary password<div style={{display:"flex",gap:8}}><input readOnly value={credentials.password}/><button type="button" className="access-refresh" onClick={()=>void copy(credentials.password,"Temporary password")}><Copy size={15}/> Copy</button></div></label>:<p className="academic-help">Existing password unchanged. The account owner should use their current password.</p>}
         </div>
         {pendingAccount&&<div className="academic-help">Step 1: verify the email address with the account owner. Step 2: in Supabase Dashboard → Authentication → Users, open this pending user and confirm the email. Step 3: return here and finalize activation. No email is sent by this temporary staging workflow.<button type="button" className="access-submit" style={{marginTop:12}} disabled={busy} onClick={()=>void finalizeAccount()}>{busy?<LoaderCircle className="spin" size={16}/>:<ShieldCheck size={16}/>} Finalize after email confirmation</button></div>}
         {!pendingAccount&&<p className="academic-help">Ask the user to sign in with this ID and temporary password, then change the password immediately. Credentials are not stored in the application database or sent by email.</p>}
