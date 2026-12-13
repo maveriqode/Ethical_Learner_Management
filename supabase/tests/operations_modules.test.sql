@@ -1,6 +1,6 @@
 BEGIN;
 RESET ROLE;
-SELECT plan(109);
+SELECT plan(136);
 
 SELECT has_table('public','fee_invoices','fee_invoices table exists');
 SELECT has_table('public','fee_receipts','fee_receipts table exists');
@@ -131,6 +131,36 @@ SELECT ok(position('refund_requester_cannot_approve' in pg_get_functiondef('publ
 SELECT ok(position('refund_evidence_reference_required' in pg_get_functiondef('public.record_fee_refund(uuid,text)'::regprocedure))>0,'manual refund processing requires evidence reference');
 SELECT ok(position('installment_amounts_must_equal_invoice_total' in pg_get_functiondef('public.create_fee_invoice_installments(uuid,jsonb)'::regprocedure))>0,'installment schedule must equal invoice total');
 SELECT ok((SELECT qual NOT LIKE '%actor_can_access_student%' FROM pg_policies WHERE schemaname='public' AND tablename='fee_refund_requests' AND policyname='fee_refunds_scoped_read'),'refund evidence and internal decision data are finance-only');
+
+
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='app_private.actor_is_super_admin()'::regprocedure),'platform super-admin helper uses security definer');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='institutions' AND policyname='institutions_platform_read'),'institution directory read is platform scoped');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='branches' AND policyname='branches_platform_read'),'branch directory read is platform scoped');
+SELECT ok(has_function_privilege('authenticated','public.provision_institution_with_admin(text,text,text,text,text,text)','EXECUTE'),'authenticated can invoke guarded institution provisioning RPC');
+SELECT ok(has_function_privilege('authenticated','public.create_institution_branch(uuid,text,text,text)','EXECUTE'),'authenticated can invoke guarded branch creation RPC');
+SELECT ok(has_function_privilege('authenticated','public.set_institution_status(uuid,text,text)','EXECUTE'),'authenticated can invoke guarded institution lifecycle RPC');
+SELECT ok(has_function_privilege('authenticated','public.set_branch_status(uuid,text,text)','EXECUTE'),'authenticated can invoke guarded branch lifecycle RPC');
+SELECT ok(NOT has_function_privilege('anon','public.provision_institution_with_admin(text,text,text,text,text,text)','EXECUTE'),'anonymous cannot provision institutions');
+SELECT ok(NOT has_function_privilege('anon','public.create_institution_branch(uuid,text,text,text)','EXECUTE'),'anonymous cannot create branches');
+SELECT ok(NOT has_function_privilege('anon','public.set_institution_status(uuid,text,text)','EXECUTE'),'anonymous cannot change institution lifecycle');
+SELECT ok(NOT has_function_privilege('anon','public.set_branch_status(uuid,text,text)','EXECUTE'),'anonymous cannot change branch lifecycle');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='public.provision_institution_with_admin(text,text,text,text,text,text)'::regprocedure),'institution provisioning RPC uses security definer');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='public.create_institution_branch(uuid,text,text,text)'::regprocedure),'branch creation RPC uses security definer');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='public.set_institution_status(uuid,text,text)'::regprocedure),'institution lifecycle RPC uses security definer');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='public.set_branch_status(uuid,text,text)'::regprocedure),'branch lifecycle RPC uses security definer');
+SELECT ok(NOT has_table_privilege('authenticated','public.institutions','INSERT'),'institutions cannot be inserted directly');
+SELECT ok(NOT has_table_privilege('authenticated','public.institutions','UPDATE'),'institution lifecycle cannot be updated directly');
+SELECT ok(NOT has_table_privilege('authenticated','public.institutions','DELETE'),'institutions cannot be deleted directly');
+SELECT ok(NOT has_table_privilege('authenticated','public.branches','INSERT'),'branches cannot be inserted directly');
+SELECT ok(NOT has_table_privilege('authenticated','public.branches','UPDATE'),'branch lifecycle cannot be updated directly');
+SELECT ok(NOT has_table_privilege('authenticated','public.branches','DELETE'),'branches cannot be deleted directly');
+SELECT ok(position('initial_admin_must_have_confirmed_account' in pg_get_functiondef('public.provision_institution_with_admin(text,text,text,text,text,text)'::regprocedure))>0,'institution provisioning requires a confirmed administrator account');
+SELECT ok(position('platform_super_admin_cannot_be_initial_tenant_admin' in pg_get_functiondef('public.provision_institution_with_admin(text,text,text,text,text,text)'::regprocedure))>0,'platform super-admin cannot self-assign as tenant admin');
+SELECT ok(position('closed_institution_is_terminal' in pg_get_functiondef('public.set_institution_status(uuid,text,text)'::regprocedure))>0,'closed institutions cannot be reactivated');
+SELECT ok(position('closed_branch_is_terminal' in pg_get_functiondef('public.set_branch_status(uuid,text,text)'::regprocedure))>0,'closed branches cannot be reactivated');
+SELECT ok(position('platform_super_admin_required' in pg_get_functiondef('public.provision_institution_with_admin(text,text,text,text,text,text)'::regprocedure))>0,'institution provisioning requires platform super-admin');
+SELECT ok(position('institution_not_active' in pg_get_functiondef('public.create_institution_branch(uuid,text,text,text)'::regprocedure))>0,'branches cannot be created under a suspended institution');
+SELECT ok(position('platform_super_admin_required' in pg_get_functiondef('public.set_branch_status(uuid,text,text)'::regprocedure))>0,'branch lifecycle changes require platform super-admin');
 
 SELECT * FROM finish();
 ROLLBACK;
