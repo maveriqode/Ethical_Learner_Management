@@ -273,7 +273,6 @@ SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
   v_refund public.fee_refund_requests%ROWTYPE;
-  v_invoice public.fee_invoices%ROWTYPE;
   v_received bigint;
   v_processed bigint;
   v_reserved bigint;
@@ -286,7 +285,8 @@ BEGIN
   IF v_refund.requested_by=auth.uid() THEN RAISE EXCEPTION 'refund_requester_cannot_approve' USING ERRCODE='42501'; END IF;
   IF v_refund.status<>'requested' THEN RAISE EXCEPTION 'refund_request_not_pending' USING ERRCODE='23514'; END IF;
   IF p_approve IS NULL OR p_reason_code IS NULL OR p_reason_code !~ '^[a-z0-9_]{1,64}$' THEN RAISE EXCEPTION 'refund_decision_reason_required' USING ERRCODE='22023'; END IF;
-  SELECT * INTO v_invoice FROM public.fee_invoices WHERE id=v_refund.invoice_id FOR UPDATE;
+  PERFORM 1 FROM public.fee_invoices WHERE id=v_refund.invoice_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'invoice_not_found' USING ERRCODE='23503'; END IF;
   IF p_approve THEN
     SELECT COALESCE(sum(amount_minor),0)::bigint INTO v_received FROM public.fee_receipts WHERE invoice_id=v_refund.invoice_id AND status='recorded';
     SELECT COALESCE(sum(amount_minor),0)::bigint INTO v_processed FROM public.fee_refund_requests WHERE invoice_id=v_refund.invoice_id AND status='processed';
