@@ -55,7 +55,7 @@ export default {
       })
       return json({ error: "delivery_unavailable", invitationId }, 502)
     }
-    const { data: deliveryState, error: deliveryError } = await ctx.supabase.rpc(role === "admin" ? "record_initial_admin_invitation_delivery" : "record_invitation_delivery", {
+    const { data: deliveryState, error: deliveryError } = await ctx.supabase.rpc("record_invitation_delivery", {
       p_invitation_id: invitationId, p_target_user_id: invited.user.id, p_delivery_error_code: null,
     })
     if (deliveryError) return json({ error: "delivery_recording_failed" }, 409)
