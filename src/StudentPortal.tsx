@@ -10,6 +10,12 @@ export default function StudentPortal({user,logout}:Props){
   const [enrollments,setEnrollments]=useState<Row[]>([]);
   const [attendance,setAttendance]=useState<Row[]>([]);
   const [assessments,setAssessments]=useState<Row[]>([]);
+  const [availableAssessments,setAvailableAssessments]=useState<Row[]>([]);
+  const [selectedAssessmentId,setSelectedAssessmentId]=useState("");
+  const [submissionText,setSubmissionText]=useState("");
+  const [submitting,setSubmitting]=useState(false);
+  const [submitError,setSubmitError]=useState("");
+  const [submitNotice,setSubmitNotice]=useState("");
   const [invoices,setInvoices]=useState<Row[]>([]);
   const [certificates,setCertificates]=useState<Row[]>([]);
   const [notifications,setNotifications]=useState<Row[]>([]);
@@ -33,12 +39,28 @@ export default function StudentPortal({user,logout}:Props){
           db.from("user_notifications").select("id,title,body,category,read_at,created_at").eq("recipient_user_id",user.id).order("created_at",{ascending:false}).limit(20)
         ]);
         const failure=[e,a,s,f,c,n].find(x=>x.error);if(failure?.error)throw failure.error;
-        if(active){setProfile(p.data as Row);setEnrollments((e.data??[]) as Row[]);setAttendance((a.data??[]) as Row[]);setAssessments((s.data??[]) as Row[]);setInvoices((f.data??[]) as Row[]);setCertificates((c.data??[]) as Row[]);setNotifications((n.data??[]) as Row[]);}
+        const batchIds=(e.data??[]).map(x=>x.batch_id);
+        const av=batchIds.length?await db.from("assessments").select("id,institution_id,branch_id,batch_id,title,total_marks,opens_at,closes_at").in("batch_id",batchIds).eq("status","published").order("created_at",{ascending:false}):{data:[],error:null};
+        if(av.error)throw av.error;
+        if(active){setProfile(p.data as Row);setEnrollments((e.data??[]) as Row[]);setAttendance((a.data??[]) as Row[]);setAssessments((s.data??[]) as Row[]);setAvailableAssessments((av.data??[]) as Row[]);setInvoices((f.data??[]) as Row[]);setCertificates((c.data??[]) as Row[]);setNotifications((n.data??[]) as Row[]);}
       }catch(cause){if(active)setError(cause instanceof Error?cause.message:"Could not load your student workspace.");}
       finally{if(active)setLoading(false);}
     }
     void load();return()=>{active=false;};
   },[user.id]);
+  async function submitAssessment(){
+    if(!profile||!selectedAssessmentId||!submissionText.trim())return;
+    const selected=availableAssessments.find(a=>a.id===selectedAssessmentId);if(!selected)return;
+    setSubmitting(true);setSubmitError("");setSubmitNotice("");
+    try{
+      const {error:e}=await getSupabaseClient().from("assessment_submissions").insert({
+        institution_id:selected.institution_id,branch_id:selected.branch_id,assessment_id:selected.id,
+        student_profile_id:profile.id,submission_text:submissionText.trim(),status:"submitted"
+      });
+      if(e)throw e;setSubmitNotice("Assessment submitted.");setSubmissionText("");setSelectedAssessmentId("");
+    }catch(cause){setSubmitError(cause instanceof Error?cause.message:"Submission failed. Check the assessment window or whether you have already submitted.");}
+    finally{setSubmitting(false);}
+  }
   async function markRead(id:string){const {error:e}=await getSupabaseClient().from("user_notifications").update({read_at:new Date().toISOString()}).eq("id",id);if(e){setError(e.message);return;}setNotifications(old=>old.map(n=>n.id===id?{...n,read_at:new Date().toISOString()}:n));}
   const card=(title:string,rows:Row[],cols:string[])=><section className="academic-card"><div className="academic-card-head"><div><h2>{title}</h2><p>{rows.length} records</p></div></div><div className="academic-table-wrap"><table><thead><tr>{cols.map(c=><th key={c}>{c.replaceAll("_"," ")}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={String(r.id??i)}>{cols.map(c=><td key={c}>{r[c]===null||r[c]===undefined?"—":String(r[c])}</td>)}</tr>)}</tbody></table>{!rows.length&&<p className="academic-no-data">No records available yet.</p>}</div></section>;
   return <main className="academic-workspace">
@@ -57,6 +79,11 @@ export default function StudentPortal({user,logout}:Props){
       </div>
       {card("My enrolments",enrollments,["batch_id","status","starts_at","ends_at"])}
       {card("My attendance",attendance,["session_id","status","marked_at"])}
+      <section className="academic-card"><div className="academic-card-head"><div><h2>Available assessments</h2><p>{availableAssessments.length} published assessments in your enrolled batches</p></div></div>
+        {submitError&&<div className="academic-alert academic-error" role="alert">{submitError}</div>}{submitNotice&&<div className="academic-alert" role="status">{submitNotice}</div>}
+        {availableAssessments.length>0&&<div className="academic-form"><label>Assessment<select value={selectedAssessmentId} onChange={e=>setSelectedAssessmentId(e.target.value)}><option value="">Select assessment</option>{availableAssessments.map(a=><option key={String(a.id)} value={String(a.id)}>{String(a.title)} · {String(a.total_marks)} marks</option>)}</select></label><label>Your submission<textarea rows={5} value={submissionText} onChange={e=>setSubmissionText(e.target.value)} maxLength={20000} placeholder="Write your answer here…"/></label><button className="academic-primary" disabled={submitting||!selectedAssessmentId||!submissionText.trim()} onClick={()=>void submitAssessment()}>{submitting?<LoaderCircle className="spin" size={15}/>:null} Submit assessment</button><p className="academic-help">Text submission only. One submission per assessment; attachments and resubmission are not enabled.</p></div>}
+        {!availableAssessments.length&&<p className="academic-no-data">No published assessments are currently available.</p>}
+      </section>
       {card("Assessment submissions",assessments,["assessment_id","status","submitted_at","marks_awarded","feedback"])}
       {card("Fee invoices",invoices,["invoice_number","total_minor","currency","status","due_date"])}
       {card("Certificates",certificates,["certificate_number","title","status","issued_at"])}
