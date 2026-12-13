@@ -61,3 +61,15 @@ The planned application roles are `super_admin`, `admin`, `admissions`, `finance
 ## Supabase
 
 The Supabase CLI scaffold is in `supabase/`. Do not link or push this local foundation to the hosted project. Migrations require independent review, backup/restore proof and release approval. This work does not deploy or change hosted Auth, grants, functions, triggers, policies or storage.
+
+## Vercel preview deployment
+
+The repository includes `vercel.json` so client-side routes such as `/recover`, `/reset-password`, `/accept-invitation` and `/access` resolve to the Vite application on refresh. Vercel build settings are:
+
+- Framework preset: Vite
+- Install command: `npm ci`
+- Build command: `npm run build`
+- Output directory: `dist`
+- Required Preview environment variables: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (public anon/publishable key only)
+
+A Vercel preview is for UI and integration rehearsal only. It is not a working authenticated environment until the dedicated staging Supabase database has the reviewed migrations and the required Edge Functions/Auth redirect settings are configured. Never add a service-role key, database password or other privileged secret to a `VITE_*` variable. Do not point preview deployments at production learner data.
