@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(21);
+SELECT plan(23);
 
 SELECT ok(
   has_function_privilege('authenticated','public.authorize_staging_user_creation(uuid,uuid,public.app_role,text)','EXECUTE'),
@@ -89,6 +89,33 @@ SELECT ok(
 SELECT ok(
   has_function_privilege('service_role','public.get_staging_user_login_id(uuid)','EXECUTE'),
   'server-side provisioning can retrieve the generated Login ID'
+);
+
+SELECT ok(
+  position('INSERT INTO public.student_profiles' in pg_get_functiondef(
+    'app_private.complete_staging_user_first_login(uuid)'::regprocedure
+  )) > 0,
+  'first-login activation creates a tenant-scoped student profile for student accounts'
+);
+SELECT is(
+  (
+    SELECT count(*)::integer
+    FROM public.role_assignments ra
+    JOIN public.institution_memberships im
+      ON im.id=ra.institution_membership_id
+     AND im.institution_id=ra.institution_id
+     AND im.user_id=ra.user_id
+    WHERE ra.role='student'
+      AND ra.status='active'
+      AND im.status='active'
+      AND NOT EXISTS (
+        SELECT 1 FROM public.student_profiles sp
+        WHERE sp.institution_id=ra.institution_id
+          AND sp.user_id=ra.user_id
+      )
+  ),
+  0,
+  'active student role assignments always have a linked student profile'
 );
 
 SELECT * FROM finish();
