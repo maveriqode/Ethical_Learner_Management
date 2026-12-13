@@ -16,9 +16,8 @@ DECLARE
   v_batch_id uuid;
   v_total_marks numeric;
   v_status text;
-  v_student_profile_id uuid;
 BEGIN
-  SELECT s.institution_id,s.branch_id,a.batch_id,a.total_marks,s.status,s.student_profile_id
+  SELECT s.institution_id,s.branch_id,a.batch_id,a.total_marks,s.status
   INTO v_institution_id,v_branch_id,v_batch_id,v_total_marks,v_status,v_student_profile_id
   FROM public.assessment_submissions s
   JOIN public.assessments a ON a.id=s.assessment_id
