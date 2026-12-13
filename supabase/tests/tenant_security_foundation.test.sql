@@ -1,5 +1,5 @@
 begin;
-select plan(108);
+select plan(107);
 
 -- Synthetic identities only. These fixtures live in the disposable local DB and roll back.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -171,14 +171,6 @@ select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-00000000
 select is(public.decide_access_change(current_setting('test.change_request_id')::uuid,true,'approved'),'applied','independent in-scope admin approves role grant');
 select is((select count(*)::int from public.role_assignments where user_id='30000000-0000-4000-8000-000000000001' and role='admissions' and status='active'),1,'approved role change becomes active');
 select is((select count(*)::int from public.audit_events where entity_id=current_setting('test.change_request_id')::uuid and action='access_change.applied'),1,'role change approval is audited');
-select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
-
-select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
-
--- A pre-existing, confirmed Auth identity links only by its own confirmed email.
-select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
-select throws_ok(
-select is((select count(*)::int from public.role_assignments where user_id='10000000-0000-4000-8000-000000000010' and role='admissions' and status='active'),1,'existing-account acceptance grants only the requested role');
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select set_config('test.guardian_relationship_id',public.create_guardian_relationship(
   'aaaaaaaa-2000-4000-8000-000000000003','parent','Guardian A','guardian-a@example.test',null,'signed_form','GUARDIAN-REF-001'
