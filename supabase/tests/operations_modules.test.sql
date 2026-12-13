@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(59);
+SELECT plan(60);
 
 SELECT has_table('public','fee_invoices');
 SELECT has_table('public','fee_receipts');
@@ -76,6 +76,8 @@ SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='certificate_student_bran
 SELECT ok(has_function_privilege('authenticated','app_private.actor_is_super_admin()','EXECUTE'),'authenticated can evaluate platform super-admin identity helper');
 SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='institutions' AND policyname='institutions_platform_read'),'platform super-admin can read institution directory through RLS');
 SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='branches' AND policyname='branches_platform_read'),'platform super-admin can read branch directory through RLS');
+
+SELECT ok(position('platformRoles' in pg_get_functiondef('public.get_current_access_context()'::regprocedure))>0,'access context includes platform-scoped role assignments');
 
 SELECT * FROM finish();
 ROLLBACK;
