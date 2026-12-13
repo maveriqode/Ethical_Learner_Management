@@ -128,29 +128,6 @@ export default {
       return json({ status: "attached", loginId: provisioned.loginId })
     }
 
-    if (action === "activate") {
-      if (!uuid(body.institutionId) || !uuid(body.userId)
-        || (body.branchId != null && !uuid(body.branchId))
-        || !roles.includes(String(body.role))
-        || typeof body.displayName !== "string" || body.displayName.trim().length < 2
-        || body.displayName.trim().length > 120) return json({ error: "invalid_request" }, 400)
-      const { data: lookup, error: lookupError } = await ctx.supabaseAdmin.auth.admin.getUserById(body.userId)
-      if (lookupError || !lookup.user?.email_confirmed_at) {
-        return json({ error: "email_confirmation_required" }, 409)
-      }
-      const { data: provisioned, error: provisionError } = await ctx.supabase.rpc("provision_staging_user", {
-        p_user_id: body.userId,
-        p_institution_id: body.institutionId,
-        p_branch_id: body.branchId ?? null,
-        p_role: body.role,
-        p_display_name: body.displayName.trim(),
-      })
-      if (provisionError || !provisioned?.loginId) {
-        return json({ error: "account_not_authorized_or_provisioning_failed" }, 403)
-      }
-      return json({ status: "created", loginId: provisioned.loginId })
-    }
-
     if (action === "reset-password") {
       if (!uuid(body.institutionId) || !uuid(body.userId)) return json({ error: "invalid_request" }, 400)
       const { data: allowed, error: permissionError } = await ctx.supabase.rpc("can_reset_staging_user_password", {
