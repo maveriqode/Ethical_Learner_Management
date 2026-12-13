@@ -1,38 +1,41 @@
-# Staging User & Access Provisioning
+# Direct User Account Provisioning (Staging)
 
 ## Purpose
 
-This workflow provides temporary, SMTP-independent account provisioning for the client walkthrough. It is restricted to the staging Supabase project `nqautevgnztparltgcup`. It is not a production onboarding method.
+Institution administrators create user accounts directly and hand over a generated Login ID and temporary password. No invitation, OTP, email confirmation step, or manual Supabase Auth operation is part of this staging workflow. It is pinned to Supabase project `nqautevgnztparltgcup` and is not a production onboarding method.
 
-## Roles
+## Roles and scope
 
-- Super Admin can provision Institution Admin, Admissions staff, Finance staff, Teacher/Mentor, and Student accounts across active institutions.
-- Institution Admin can provision Admissions staff, Finance staff, Teacher/Mentor, and Student accounts only inside institutions where they hold an active admin role.
+- Super Admin can create Institution Admin, Admissions, Finance, Teacher/Mentor, and Student accounts across active institutions.
+- Institution Admin can create Admissions, Finance, Teacher/Mentor, and Student accounts only inside institutions where they hold an active admin role.
 - Institution Admin cannot create another Institution Admin.
 - Mentor and Student assignments require an active branch. Admissions and Finance may be institution-wide or branch-scoped.
 - Super Admin is never provisioned through this workflow.
 
-## Staging workflow without SMTP
+## Direct credential workflow
 
-1. Open **User management** from the Super Admin dashboard, or from **Access management** as an Institution Admin.
-2. Select an active institution, choose the role and branch where required, and enter the person's name and email.
-3. The staging Edge Function creates a Supabase Auth user with a random temporary password but leaves the email unconfirmed. It does not send an email.
-4. Verify ownership of the email address with the account owner. In the Supabase Dashboard for the staging project, open **Authentication → Users**, select the pending account, and confirm the email.
-5. Return to User management and choose **Finalize after email confirmation**. The caller-authorized database function creates the tenant membership, branch membership (when needed), role assignment, Admin/Login ID, and audit event transactionally.
-6. Copy the generated Login ID and temporary password and share them privately. The user signs in through the existing Admin ID + Password screen and should change the temporary password immediately.
-7. Password resets from User management generate a new temporary password and display it once. No password is stored in the application database or emailed.
+1. Open **User management** from the Super Admin dashboard, or from **Access management → Manage users** as an Institution Admin.
+2. Select the institution, enter the user's name and account email, choose a permitted role and branch where required.
+3. The server creates a confirmed Auth identity with a cryptographically random temporary password and a trusted `app_metadata.must_change_password` flag. No email is sent.
+4. The server stores a private pending provisioning record. The generated Login ID and temporary password are shown once to the administrator. The pending user has no active institution membership, branch membership, or role yet.
+5. The administrator shares both credentials privately. The user signs in with the Login ID and temporary password.
+6. Before any workspace access, the user must set and confirm a new password. A server-only completion function then activates the pending membership and role transactionally and clears the trusted first-login flag.
+7. The user signs in again with the new password and receives the assigned workspace access.
+8. Admin-initiated password resets generate a new temporary password and set the same mandatory password-change flag. No password is stored in the application database or emailed.
 
 ## Security controls
 
-- The Edge Function checks the exact staging Supabase project host and requires an authenticated user JWT. A caller-context database preflight authorizes the institution, role, branch and target email before the privileged Auth Admin API creates a pending identity.
-- Database RPCs independently check the JWT issuer against the staging project, active Super Admin or institution Admin authority, institution status, branch scope, role restrictions, and confirmed Auth identity.
-- Existing Auth email identities are never overwritten by the create flow. Duplicate email returns a conflict.
+- The provisioning Edge Function checks the exact staging Supabase project host and requires an authenticated user JWT.
+- A caller-context database preflight authorizes the institution, role, branch and target email before the privileged Auth Admin API creates an identity.
+- New users have no tenant role or membership until the authenticated first-login password-change handler completes.
+- Pending provisioning data and its activation functions are private to the database schema and executable only by the service role used inside trusted Edge Functions.
+- The first-login handler verifies the authenticated user's trusted app metadata, updates the password server-side, activates only that user's pending record, and then clears the metadata flag.
+- Existing Auth identities are never overwritten by the create flow. Duplicate email returns a conflict. Existing-account attachment remains a separate Super Admin-only action.
 - Role and membership writes are server-side and audited; browser input cannot grant a role directly.
-- Login ID aliases remain private and are generated by the existing role-assignment trigger.
+- Login ID aliases and pending provisioning records remain private from browser clients.
+- Temporary passwords are random, returned only in no-store responses, displayed once, and not persisted in application tables.
 - Tenant RLS remains the authorization boundary for the rest of the application.
-- Temporary passwords are random, returned only in a no-store response, and not persisted.
-- Email confirmation is an explicit manual operator step in staging. It is not proof that the platform independently verified the mailbox.
 
 ## Production boundary
 
-Do not deploy the `staging-user-provision` function or this staging-only migration to production. Production onboarding remains the activation-code + verified email OTP flow and requires the client's SMTP/domain configuration. Before production rollout, remove the staging-only functions and RPCs and validate the production onboarding path.
+Do not deploy the staging-only `staging-user-provision` or `complete-first-login` functions or the staging migration to production. Production Institution Admin onboarding remains activation-code + verified email OTP. Any production direct-credential onboarding must be separately designed, security-reviewed, and explicitly approved.
