@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(8);
+SELECT plan(9);
 
 INSERT INTO auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 VALUES
@@ -13,6 +13,11 @@ VALUES('a2000000-0000-4000-8000-000000000001','super_admin','platform','active',
 
 SELECT set_config('request.jwt.claims','{"sub":"a2000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  $q$SELECT public.request_initial_admin_invitation('a2000000-0000-4000-8000-000000000021','a2000000-0000-4000-8000-000000000010','platform-admin-test@example.test')$q$,
+  '42501','platform_super_admin_cannot_be_initial_tenant_admin',
+  'platform Super Admin cannot invite itself as the tenant administrator'
+);
 SELECT set_config('test.initial_admin_invitation_id',
   public.request_initial_admin_invitation(
     'a2000000-0000-4000-8000-000000000020',
