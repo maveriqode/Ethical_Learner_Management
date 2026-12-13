@@ -59,9 +59,9 @@
 
 ## Verification state
 
-The current pgTAP suites declare and pass 62 tenant-foundation assertions, 39 academic-operation assertions and 60 operations/platform-security assertions (161 total). The invitation concurrency test also passes: two simultaneous identity-verified acceptance attempts serialize to one `accepted` and one `already_used`.
+The current pgTAP suites declare 62 tenant-foundation assertions, 67 academic-operation assertions and 60 operations/platform-security assertions (189 total). GitHub Actions run #177 passed the previous 161-assertion baseline, including the invitation concurrency test. The new Phase 1Q guardian consent migration and additional 28 assertions were added after that baseline and are awaiting current-head validation.
 
-The latest full GitHub Actions validation run for this branch passed:
+The latest fully completed GitHub Actions run (#177) passed the pre-Phase-1Q baseline. A new current-head run (#201) has been created for the guardian-consent changes; its result is pending. The completed baseline covered:
 - `npm ci`
 - High-severity dependency audit (`npm audit --audit-level=high`)
 - `npm run typecheck`
@@ -70,6 +70,8 @@ The latest full GitHub Actions validation run for this branch passed:
 - `npm run build`
 - `supabase db lint --schema public,app_private --fail-on warning`
 - `npm run test:security` (161 pgTAP assertions plus invitation concurrency test)
+
+The current-head validation run #201 must pass before merge. The new guardian-consent migration adds branch-scoped guardian relationship records, independent relationship verification, purpose-specific consent, notice/evidence references, expiry, withdrawal and relationship revocation. Mutations are guarded security-definer RPCs; direct browser DML is revoked. Revoking a relationship withdraws its active consents. No guardian login, portal, learner-data access or notification entitlement is created. Legal basis and actual consent evidence remain subject to institutional policy and counsel.
 
 The committed dependency lockfile uses patched Vitest 4.1.12. The validation workflow runs on Node 22 and uses a disposable local Supabase stack. These results validate the code and migrations in the feature branch only; they do not establish production readiness. Browser/mobile end-to-end tests, accessibility review, load testing, penetration testing and independent security review remain outstanding.
 
