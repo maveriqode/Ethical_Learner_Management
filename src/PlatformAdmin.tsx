@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { AlertTriangle, ArrowUpRight, Building2, CheckCircle2, ChevronRight, Clock3, GitBranch, LayoutDashboard, LoaderCircle, LogOut, Plus, RefreshCw, Search, ShieldCheck, X } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Building2, CheckCircle2, ChevronRight, Clock3, GitBranch, LayoutDashboard, LoaderCircle, LogOut, Plus, RefreshCw, Search, ShieldCheck, Users, X } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { getSupabaseClient } from "./lib/supabase";
 
@@ -132,7 +132,7 @@ export default function PlatformAdmin({user,loginId,logout}:Props){
       <div className="platform-sidebar-foot"><div className="platform-user"><div className="platform-user-avatar">{(user.email??"SA").slice(0,2).toUpperCase()}</div><div><strong>{loginId??"Super Admin ID pending"}</strong><small>Verified platform administrator</small></div></div><button className="platform-logout" onClick={()=>void logout()}><LogOut size={16}/> Sign out</button></div>
     </aside>
     <main className="platform-main">
-      <header className="platform-topbar"><div><span>Platform</span><ChevronRight size={14}/><strong>{pageTitle}</strong></div><div className="platform-top-actions"><span className="platform-secure"><ShieldCheck size={14}/> Secure session</span><button onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Refresh</button></div></header>
+      <header className="platform-topbar"><div><span>Platform</span><ChevronRight size={14}/><strong>{pageTitle}</strong></div><div className="platform-top-actions"><span className="platform-secure"><ShieldCheck size={14}/> Secure session</span><a className="platform-top-link" href="/users"><Users size={15}/> User management</a><button onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Refresh</button></div></header>
       <div className="platform-content">
         <div className="platform-heading"><div><p className="eyebrow">PLATFORM CONTROL PLANE</p><h1>{view==="Overview"?"Platform overview":pageTitle}</h1><p>{view==="Overview"?"A single place to monitor and administer institution workspaces.":nav.find(x=>x.label===view)?.hint}</p></div><div className="platform-heading-actions"><button className="platform-btn secondary" onClick={()=>{setShowBranchForm(v=>!v);setShowProvisionForm(false);}}><Plus size={15}/> Add branch</button><button className="platform-btn primary" onClick={()=>{setShowProvisionForm(v=>!v);setShowBranchForm(false);}}><Plus size={15}/> Provision institution</button></div></div>
         <div className="platform-access-banner"><ShieldCheck size={17}/><div><strong>Platform access verified</strong><span>Tenant provisioning and lifecycle changes use audited, super-admin-only database procedures.</span></div><span className="platform-live-pill"><i/> STAGING</span></div>
