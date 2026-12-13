@@ -170,9 +170,39 @@ AS $$
   SELECT l.login_id FROM app_private.user_login_ids l WHERE l.user_id=p_user_id
 $$;
 
+-- Public RPC wrappers are callable only with the service-role key held by Edge Functions.
+CREATE OR REPLACE FUNCTION public.create_pending_staging_user(
+  p_user_id uuid,p_institution_id uuid,p_branch_id uuid,p_role public.app_role,
+  p_display_name text,p_created_by uuid
+) RETURNS text
+LANGUAGE sql SECURITY DEFINER
+SET search_path = pg_catalog, app_private, public, pg_temp
+AS $ SELECT app_private.create_pending_staging_user(
+  p_user_id,p_institution_id,p_branch_id,p_role,p_display_name,p_created_by
+) $;
+
+CREATE OR REPLACE FUNCTION public.complete_staging_user_first_login(p_user_id uuid)
+RETURNS jsonb
+LANGUAGE sql SECURITY DEFINER
+SET search_path = pg_catalog, app_private, public, pg_temp
+AS $ SELECT app_private.complete_staging_user_first_login(p_user_id) $;
+
+CREATE OR REPLACE FUNCTION public.get_staging_user_login_id(p_user_id uuid)
+RETURNS text
+LANGUAGE sql SECURITY DEFINER
+SET search_path = pg_catalog, app_private, public, pg_temp
+AS $ SELECT app_private.get_staging_user_login_id(p_user_id) $;
+
 REVOKE ALL ON FUNCTION app_private.create_pending_staging_user(uuid,uuid,uuid,public.app_role,text,uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION app_private.complete_staging_user_first_login(uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION app_private.get_staging_user_login_id(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION app_private.create_pending_staging_user(uuid,uuid,uuid,public.app_role,text,uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION app_private.complete_staging_user_first_login(uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION app_private.get_staging_user_login_id(uuid) TO service_role;
+
+REVOKE ALL ON FUNCTION public.create_pending_staging_user(uuid,uuid,uuid,public.app_role,text,uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.complete_staging_user_first_login(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.get_staging_user_login_id(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.create_pending_staging_user(uuid,uuid,uuid,public.app_role,text,uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.complete_staging_user_first_login(uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_staging_user_login_id(uuid) TO service_role;
