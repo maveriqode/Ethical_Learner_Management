@@ -51,7 +51,7 @@ function ManagementShell({user,access,logout,navigate}:{user:User;access:AccessC
   const activeRoles=Array.from(new Set([...(access?.platformRoles??[]).filter(r=>r.status==="active").map(r=>r.role),...(access?.memberships.flatMap(m=>m.roles.filter(r=>r.status==="active").map(r=>r.role))??[])]));
   const initials=(user.email??"EL").slice(0,2).toUpperCase();
   if(window.location.pathname==="/bootstrap") return <div className="management-shell-plain"><SuperAdminBootstrap user={user} logout={logout}/></div>;
-  if(activeRoles.includes("super_admin")) return <div className="management-shell-plain"><PlatformAdmin user={user} logout={logout}/></div>;
+  if(activeRoles.includes("super_admin")) return <div className="management-shell-plain"><PlatformAdmin user={user} loginId={access?.loginId} logout={logout}/></div>;
   if(activeRoles.includes("student") && activeRoles.every(role=>role==="student")) return <div className="management-shell-plain"><StudentPortal user={user} logout={logout}/></div>;
   if(activeRoles.includes("mentor") && activeRoles.every(role=>role==="mentor")) return <div className="management-shell-plain"><MentorPortal user={user} logout={logout}/></div>;
   if(window.location.pathname==="/access") return <div className="management-shell-plain"><AccessManagement user={user} access={access!} onBack={()=>go("Overview")}/></div>;
