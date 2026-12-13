@@ -11,6 +11,7 @@ const uuid = (value: unknown): value is string =>
 const email = (value: unknown): value is string =>
   typeof value === "string" && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
 const roles = ["admin", "admissions", "finance", "mentor", "student"]
+const INTERNAL_ACCOUNT_DOMAIN = "accounts.learner.invalid"
 function temporaryPassword() {
   const bytes = crypto.getRandomValues(new Uint8Array(24))
   return Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("")
@@ -33,12 +34,12 @@ export default {
     if (action === "create") {
       if (body.role === "admin") return json({ error: "institution_admin_uses_platform_onboarding" }, 403)
       if (!uuid(body.institutionId) || (body.branchId != null && !uuid(body.branchId))
-        || !roles.includes(String(body.role)) || !email(body.email)
+        || !roles.includes(String(body.role))
         || typeof body.displayName !== "string" || body.displayName.trim().length < 2
         || body.displayName.trim().length > 120) {
         return json({ error: "invalid_request" }, 400)
       }
-      const normalizedEmail = body.email.trim().toLowerCase()
+      const normalizedEmail = `user-${crypto.randomUUID().toLowerCase()}@${INTERNAL_ACCOUNT_DOMAIN}`
       const { data: authorized, error: authorizationError } = await ctx.supabase.rpc("authorize_staging_user_creation", {
         p_institution_id: body.institutionId,
         p_branch_id: body.branchId ?? null,
@@ -53,7 +54,7 @@ export default {
         email: normalizedEmail,
         password,
         email_confirm: true,
-        app_metadata: { must_change_password: true, provisioning_mode: "direct_temporary_password" },
+        app_metadata: { must_change_password: true, provisioning_mode: "direct_temporary_password", email_delivery_disabled: true },
         user_metadata: { display_name: body.displayName.trim() },
       })
       if (createError || !created.user) {
