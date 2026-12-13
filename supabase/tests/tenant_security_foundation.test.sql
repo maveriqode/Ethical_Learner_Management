@@ -1,5 +1,5 @@
 begin;
-select plan(62);
+select plan(70);
 
 -- Synthetic identities only. These fixtures live in the disposable local DB and roll back.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -210,6 +210,35 @@ select is(public.get_invitation_context(current_setting('test.existing_invitatio
 select is(public.accept_invitation_by_identity(current_setting('test.existing_invitation_id')::uuid)->>'status','accepted','existing confirmed account links and accepts atomically');
 select is(public.accept_invitation_by_identity(current_setting('test.existing_invitation_id')::uuid)->>'status','already_used','existing-account invitation cannot be replayed');
 select is((select count(*)::int from public.role_assignments where user_id='10000000-0000-4000-8000-000000000010' and role='admissions' and status='active'),1,'existing-account acceptance grants only the requested role');
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select set_config('test.guardian_relationship_id',public.create_guardian_relationship(
+  'aaaaaaaa-2000-4000-8000-000000000003','parent','Guardian A','guardian-a@example.test',null,'signed_form','GUARDIAN-REF-001'
+)::text,true);
+select is((select verification_status from public.guardian_relationships where id=current_setting('test.guardian_relationship_id')::uuid),'pending','guardian relationship starts pending verification');
+select throws_ok(
+  $q$SELECT public.verify_guardian_relationship(current_setting('test.guardian_relationship_id')::uuid,NULL)$q$,
+  '42501','guardian_verification_independent_reviewer_required','guardian relationship creator cannot verify their own record'
+);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000009","role":"authenticated"}',true);
+select lives_ok(
+  $q$SELECT public.verify_guardian_relationship(current_setting('test.guardian_relationship_id')::uuid,NULL)$q$,
+  'different institution administrator can verify the guardian relationship'
+);
+select is((select verification_status from public.guardian_relationships where id=current_setting('test.guardian_relationship_id')::uuid),'verified','independent verification records verified state');
+select set_config('test.guardian_consent_id',public.record_guardian_consent(
+  current_setting('test.guardian_relationship_id')::uuid,'attendance','child','notice-2026-01','signed_form','CONSENT-REF-001',NULL
+)::text,true);
+select is((select status from public.guardian_consent_records where id=current_setting('test.guardian_consent_id')::uuid),'granted','verified guardian can grant purpose-specific consent');
+select lives_ok(
+  $q$SELECT public.withdraw_guardian_consent(current_setting('test.guardian_consent_id')::uuid)$q$,
+  'authorized staff can withdraw an active consent'
+);
+select is((select status from public.guardian_consent_records where id=current_setting('test.guardian_consent_id')::uuid),'withdrawn','withdrawal is retained as a status transition');
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select throws_ok(
+  $q$SELECT public.create_guardian_relationship('aaaaaaaa-2000-4000-8000-000000000003','parent','Unauthorized Guardian',NULL,NULL,'signed_form','UNAUTHORIZED-REF')$q$,
+  '42501','guardian_relationship_scope_denied','mentor cannot create guardian relationship records'
+);
 reset role;
 select is((select count(*)::int from public.audit_events where entity_id=current_setting('test.existing_invitation_id')::uuid and action='invitation.acceptance_rejected' and outcome='rejected'),1,'known identity mismatch is audited once without changing the invitation');
 
