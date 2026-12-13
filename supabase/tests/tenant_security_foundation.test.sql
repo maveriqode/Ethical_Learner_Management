@@ -1,5 +1,5 @@
 begin;
-select plan(106);
+select plan(109);
 
 -- Synthetic identities only. These fixtures live in the disposable local DB and roll back.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -73,6 +73,7 @@ select throws_ok(
 );
 insert into public.mentor_assignments (institution_id,branch_id,batch_id,mentor_user_id) values
  ('aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-3000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
+insert into public.invitations (id,request_id,institution_id,scope_type,target_email,requested_role,requested_by,target_user_id,membership_id,status,sent_at,expires_at) values
  ('88888888-0000-4000-8000-000000000001','88888888-0000-4000-8000-000000000011','aaaaaaaa-0000-4000-8000-000000000001','institution','expired@example.test','admissions','10000000-0000-4000-8000-000000000001','80000000-0000-4000-8000-000000000001','aaaaaaaa-1000-4000-8000-000000000008','sent',now(),now()-interval '1 minute');
 
 select ok((select relrowsecurity from pg_class where oid='public.institutions'::regclass), 'tenant table has RLS');
@@ -160,6 +161,7 @@ select throws_ok(
   $$select public.request_access_change('90000000-0000-4000-8000-000000000004','aaaaaaaa-1000-4000-8000-000000000001','grant_role','mentor'::public.app_role,'institution',null)$$,
   '42501','self or unknown membership changes are prohibited','users cannot change their own role or membership'
 );
+select throws_ok(
 );
 select set_config('test.change_request_id',public.request_access_change('90000000-0000-4000-8000-000000000005','aaaaaaaa-1000-4000-8000-000000000006','grant_role','admissions'::public.app_role,'institution',null)::text,true);
 select ok(length(current_setting('test.change_request_id'))=36,'authorized administrator creates role-change request');
@@ -173,6 +175,12 @@ select is((select count(*)::int from public.role_assignments where user_id='3000
 select is((select count(*)::int from public.audit_events where entity_id=current_setting('test.change_request_id')::uuid and action='access_change.applied'),1,'role change approval is audited');
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+
+-- A pre-existing, confirmed Auth identity links only by its own confirmed email.
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select throws_ok(
+select is((select count(*)::int from public.role_assignments where user_id='10000000-0000-4000-8000-000000000010' and role='admissions' and status='active'),1,'existing-account acceptance grants only the requested role');
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select set_config('test.guardian_relationship_id',public.create_guardian_relationship(
   'aaaaaaaa-2000-4000-8000-000000000003','parent','Guardian A','guardian-a@example.test',null,'signed_form','GUARDIAN-REF-001'
