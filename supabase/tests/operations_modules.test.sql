@@ -1,6 +1,6 @@
 BEGIN;
 RESET ROLE;
-SELECT plan(60);
+SELECT plan(74);
 
 SELECT has_table('public','fee_invoices','fee_invoices table exists');
 SELECT has_table('public','fee_receipts','fee_receipts table exists');
@@ -79,6 +79,21 @@ SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablena
 SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='branches' AND policyname='branches_platform_read'),'platform super-admin can read branch directory through RLS');
 
 SELECT ok(position('platformRoles' in pg_get_functiondef('public.get_current_access_context()'::regprocedure))>0,'access context includes platform-scoped role assignments');
+
+SELECT ok(to_regclass('public.guardian_relationships') IS NOT NULL,'guardian relationship register table exists');
+SELECT ok(to_regclass('public.guardian_consent_records') IS NOT NULL,'guardian consent register table exists');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.guardian_relationships'::regclass),'guardian relationship register has RLS enabled');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.guardian_consent_records'::regclass),'guardian consent register has RLS enabled');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='guardian_relationships' AND policyname='guardian_relationships_staff_read'),'guardian relationship reads are staff-scoped');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='guardian_consent_records' AND policyname='guardian_consent_staff_read'),'guardian consent reads are staff-scoped');
+SELECT ok(NOT has_table_privilege('authenticated','public.guardian_relationships','INSERT'),'guardian relationships cannot be inserted directly by authenticated clients');
+SELECT ok(NOT has_table_privilege('authenticated','public.guardian_consent_records','UPDATE'),'guardian consent cannot be updated directly by authenticated clients');
+SELECT ok(has_function_privilege('authenticated','public.create_guardian_relationship(uuid,text,text,text,text,text,text)','EXECUTE'),'authorized staff can create guardian relationship requests');
+SELECT ok(has_function_privilege('authenticated','public.verify_guardian_relationship(uuid,text)','EXECUTE'),'authorized staff can verify guardian relationships through guarded RPC');
+SELECT ok(has_function_privilege('authenticated','public.record_guardian_consent(uuid,text,text,text,text,text,timestamptz)','EXECUTE'),'authorized staff can record purpose-specific consent through guarded RPC');
+SELECT ok(has_function_privilege('authenticated','public.withdraw_guardian_consent(uuid)','EXECUTE'),'authorized staff can withdraw consent through guarded RPC');
+SELECT ok(position('guardian_verification_independent_reviewer_required' in pg_get_functiondef('public.verify_guardian_relationship(uuid,text)'::regprocedure))>0,'guardian relationship verification requires an independent reviewer');
+SELECT ok(position('guardian.consent_expired' in pg_get_functiondef('public.record_guardian_consent(uuid,text,text,text,text,text,timestamptz)'::regprocedure))>0,'consent expiry transitions are audited');
 
 SELECT * FROM finish();
 ROLLBACK;
