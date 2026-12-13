@@ -5,7 +5,7 @@ import { acceptStaffInvitation, getAccessContext, getStaffInvitationStatus, type
 import { getSupabaseClient, isSupabaseConfigured } from "./lib/supabase";
 import { validateEmail, validateLoginPassword, validatePasswordConfirmation } from "./lib/auth-validation";
 
-type Page = "login" | "recover" | "reset-password" | "accept-invitation" | "access" | "bootstrap" | "app";
+type Page = "login" | "recover" | "reset-password" | "accept-invitation" | "activate-admin" | "access" | "bootstrap" | "app";
 type AuthRenderState = { user: User; access: AccessContext | null; logout: () => Promise<void>; navigate: (path: string) => void; refreshAccess: () => Promise<void> };
 
 function currentPage(): Page {
@@ -13,6 +13,7 @@ function currentPage(): Page {
   if (path === "/recover") return "recover";
   if (path === "/reset-password") return "reset-password";
   if (path === "/accept-invitation") return "accept-invitation";
+  if (path === "/activate-admin") return "activate-admin";
   if (path === "/access") return "access";
   if (path === "/bootstrap") return "bootstrap";
   return "app";
@@ -91,6 +92,128 @@ function InvitationScreen({ user, refreshAccess, needsPasswordSetup }: { user: U
   return <AuthCard><div className="auth-form-wrap"><div className="auth-mark"><ShieldCheck size={20}/></div><p className="auth-kicker">INSTITUTION INVITATION</p><h2>{accepted?"Your access is ready":"Review your invitation"}</h2><p className="auth-subtitle">Signed in as <strong>{user.email}</strong></p>{error&&<AuthNotice error>{error}</AuthNotice>}{context&&<div className="invite-context"><div><small>INSTITUTION</small><strong>{context.institutionName}</strong></div><div><small>ASSIGNED ACCESS</small><strong>{context.role.replaceAll("_"," ")}{context.scope==="branch"&&context.branchName?` · ${context.branchName}`:""}</strong></div><div><small>INVITATION STATUS</small><strong>{accepted?"Accepted":context.status.replaceAll("_"," ")}</strong></div><p>Access is applied by the institution’s authorization system after you accept. This page cannot change your role.</p></div>}{context?.status==="expired"&&<AuthNotice error>This invitation has expired. Ask your administrator to send a new one.</AuthNotice>}{context?.status==="revoked"&&<AuthNotice error>This invitation has been revoked.</AuthNotice>}{context?.status==="delivery_failed"&&<AuthNotice error>The invitation delivery did not complete. Contact your institution administrator.</AuthNotice>}{needsPasswordSetup&&!passwordReady&&!accepted?<form onSubmit={setInvitedPassword}><p className="auth-footnote">Create a password for this new account before accepting your institution access.</p><label className="auth-label" htmlFor="invite-new-password">Create password</label><div className="auth-input-wrap"><LockKeyhole size={17}/><input id="invite-new-password" type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)}/></div><label className="auth-label" htmlFor="invite-confirm-password">Confirm password</label><div className="auth-input-wrap"><LockKeyhole size={17}/><input id="invite-confirm-password" type="password" autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/></div><button className="auth-primary" disabled={busy||!context}>{busy?<><LoaderCircle className="spin" size={17}/> Saving…</>:<>Save password <ArrowRight size={17}/></>}</button></form>:accepted?<button className="auth-primary" onClick={()=>go("/")}>Open workspace <ArrowRight size={17}/></button>:<button className="auth-primary" onClick={accept} disabled={busy||!context||context.status==="revoked"||context.status==="expired"||context.status==="delivery_failed"||context.status==="accepted"}>{busy?<><LoaderCircle className="spin" size={17}/> Verifying…</>:<>Accept invitation <ArrowRight size={17}/></>}</button>}</div></AuthCard>;
 }
 
+export function AdminActivationScreen({ unavailable }: { unavailable: boolean }) {
+  const activationId = new URLSearchParams(window.location.search).get("activation") ?? "";
+  const validActivationId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(activationId);
+  const [phase,setPhase]=useState<"code"|"otp"|"password"|"activate"|"complete">("code");
+  const [email,setEmail]=useState("");
+  const [activationCode,setActivationCode]=useState("");
+  const [otp,setOtp]=useState("");
+  const [institutionName,setInstitutionName]=useState("");
+  const [needsPasswordSetup,setNeedsPasswordSetup]=useState(true);
+  const [newPassword,setNewPassword]=useState("");
+  const [confirmPassword,setConfirmPassword]=useState("");
+  const [loginId,setLoginId]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+
+  async function sendOtp(event:FormEvent){
+    event.preventDefault();setError("");setNotice("");
+    const emailError=validateEmail(email);
+    if(emailError){setError(emailError);return;}
+    if(!/^ELACT-[A-F0-9]{32}$/.test(activationCode.trim().toUpperCase())){setError("Enter the activation code provided by your Super Admin.");return;}
+    if(!validActivationId){setError("This activation page is invalid. Ask your Super Admin for a fresh activation code.");return;}
+    if(unavailable)return;
+    setBusy(true);
+    try{
+      const {error:sendError}=await getSupabaseClient().functions.invoke("admin-activation-otp",{
+        body:{activationId,email:email.trim().toLowerCase(),activationCode:activationCode.trim().toUpperCase()}
+      });
+      if(sendError)throw sendError;
+      setPhase("otp");setNotice("A six-digit verification code has been sent to the registered email address.");
+    }catch{setError("The activation details could not be verified, or the email code could not be sent. Check the details and try again.");}
+    finally{setBusy(false);}
+  }
+
+  async function verifyEmail(event:FormEvent){
+    event.preventDefault();setError("");setNotice("");
+    if(!/^\d{6}$/.test(otp.trim())){setError("Enter the six-digit code from your email.");return;}
+    setBusy(true);
+    try{
+      const {error:verifyError}=await getSupabaseClient().auth.verifyOtp({
+        email:email.trim().toLowerCase(),token:otp.trim(),type:"email"
+      });
+      if(verifyError)throw verifyError;
+      const {data,error:contextError}=await getSupabaseClient().functions.invoke("admin-activation",{
+        body:{action:"context",activationId}
+      });
+      if(contextError||!data)throw contextError??new Error("Activation context unavailable");
+      setInstitutionName(data.institutionName??"your institution");
+      setNeedsPasswordSetup(Boolean(data.needsPasswordSetup));
+      setPhase(data.needsPasswordSetup?"password":"activate");
+      setNotice("Email verified. Your identity is confirmed; complete the remaining activation step.");
+    }catch{setError("Email verification could not be completed. The code may be incorrect or expired. Request a new code and try again.");}
+    finally{setBusy(false);}
+  }
+
+  async function savePassword(event:FormEvent){
+    event.preventDefault();setError("");setNotice("");
+    const validation=validatePasswordConfirmation(newPassword,confirmPassword);
+    if(validation){setError(validation);return;}
+    setBusy(true);
+    try{
+      const {error:passwordError}=await getSupabaseClient().auth.updateUser({password:newPassword});
+      if(passwordError)throw passwordError;
+      setPhase("activate");setNotice("Password saved. Activate your institution access to receive your Admin ID.");
+    }catch{setError("The password could not be saved. Please try again.");}
+    finally{setBusy(false);}
+  }
+
+  async function activate(){
+    setError("");setNotice("");setBusy(true);
+    try{
+      const {data,error:activationError}=await getSupabaseClient().functions.invoke("admin-activation",{
+        body:{action:"activate",activationId,activationCode:activationCode.trim().toUpperCase()}
+      });
+      if(activationError||!data||!["activated","already_used"].includes(data.status)||!/^EL-[A-F0-9]{12}$/.test(data.loginId??"")){
+        const status=data?.status;
+        if(status==="password_required"&&needsPasswordSetup){setPhase("password");throw new Error("Set your password before activating access.");}
+        if(status==="institution_inactive")throw new Error("This institution is currently inactive. Contact the platform administrator.");
+        if(status==="administrator_already_assigned")throw new Error("An Institution Admin has already been assigned. Contact the platform administrator.");
+        throw activationError??new Error("Activation rejected");
+      }
+      setLoginId(data.loginId);setPhase("complete");
+    }catch(cause){setError(cause instanceof Error&&cause.message!=="Activation rejected"?cause.message:"Activation could not be completed. The code may have expired or already been used.");}
+    finally{setBusy(false);}
+  }
+
+  return <AuthCard><div className="auth-form-wrap">
+    <div className="auth-mark"><ShieldCheck size={20}/></div>
+    <p className="auth-kicker">SECURE ADMIN ACTIVATION</p>
+    <h2>{phase==="complete"?"Your institution access is ready":phase==="code"?"Activate your institution account":phase==="otp"?"Verify your email address":phase==="password"?"Create your password":"Complete activation"}</h2>
+    <p className="auth-subtitle">{phase==="complete"?"Your verified identity has been linked to the institution.": "Use the one-time code shared by your Super Admin. Email verification is required before any institution role is activated."}</p>
+    {!validActivationId&&<AuthNotice error>This activation page is missing a valid activation reference. Ask your Super Admin to generate a new activation code.</AuthNotice>}
+    {unavailable&&<AuthNotice>Authentication is not configured in this environment. Contact the platform administrator.</AuthNotice>}
+    {notice&&<AuthNotice>{notice}</AuthNotice>}
+    {error&&<AuthNotice error>{error}</AuthNotice>}
+    {phase==="code"&&<form onSubmit={sendOtp} noValidate>
+      <label className="auth-label" htmlFor="activation-email">Verified email address</label>
+      <div className="auth-input-wrap"><Mail size={17}/><input id="activation-email" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="admin@institution.edu" disabled={unavailable}/></div>
+      <label className="auth-label" htmlFor="activation-code">One-time activation code</label>
+      <div className="auth-input-wrap"><KeyRound size={17}/><input id="activation-code" type="text" autoComplete="off" value={activationCode} onChange={e=>setActivationCode(e.target.value.toUpperCase())} placeholder="ELACT-..." maxLength={38} disabled={unavailable}/></div>
+      <button className="auth-primary" disabled={busy||unavailable||!validActivationId}>{busy?<><LoaderCircle className="spin" size={17}/> Sending code…</>:<>Send email verification code <ArrowRight size={17}/></>}</button>
+    </form>}
+    {phase==="otp"&&<form onSubmit={verifyEmail} noValidate>
+      <p className="auth-footnote">Enter the six-digit code sent to <strong>{email}</strong>.</p>
+      <label className="auth-label" htmlFor="activation-otp">Email verification code</label>
+      <div className="auth-input-wrap"><Mail size={17}/><input id="activation-otp" type="text" inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="123456" maxLength={6} disabled={unavailable}/></div>
+      <button className="auth-primary" disabled={busy||unavailable}>{busy?<><LoaderCircle className="spin" size={17}/> Verifying…</>:<>Verify email <ArrowRight size={17}/></>}</button>
+    </form>}
+    {phase==="password"&&<form onSubmit={savePassword} noValidate>
+      <p className="auth-footnote">Verified for <strong>{institutionName}</strong>. Create a password for your new Admin ID.</p>
+      <label className="auth-label" htmlFor="activation-new-password">Create password</label>
+      <div className="auth-input-wrap"><LockKeyhole size={17}/><input id="activation-new-password" type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} disabled={unavailable}/></div>
+      <label className="auth-label" htmlFor="activation-confirm-password">Confirm password</label>
+      <div className="auth-input-wrap"><LockKeyhole size={17}/><input id="activation-confirm-password" type="password" autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} disabled={unavailable}/></div>
+      <button className="auth-primary" disabled={busy||unavailable}>{busy?<><LoaderCircle className="spin" size={17}/> Saving…</>:<>Save password <ArrowRight size={17}/></>}</button>
+    </form>}
+    {phase==="activate"&&<div className="invite-context"><div><small>INSTITUTION</small><strong>{institutionName}</strong></div><div><small>EMAIL VERIFICATION</small><strong>Completed</strong></div><div><small>PASSWORD</small><strong>{needsPasswordSetup?"Created":"Existing password retained"}</strong></div><p>Access is granted only after this final server-verified activation step.</p><button className="auth-primary" onClick={()=>void activate()} disabled={busy||unavailable}>{busy?<><LoaderCircle className="spin" size={17}/> Activating…</>:<>Activate Institution Admin access <ArrowRight size={17}/></>}</button></div>}
+    {phase==="complete"&&<><div className="invite-context"><div><small>INSTITUTION</small><strong>{institutionName}</strong></div><div><small>YOUR ADMIN ID</small><strong>{loginId}</strong></div><p>Save this Admin ID. Future sign-ins use this ID and your password. Your access is restricted to this institution.</p></div><button className="auth-primary" onClick={async()=>{await getSupabaseClient().auth.signOut();go("/login");}}>Continue to sign in <ArrowRight size={17}/></button></>}
+    <p className="auth-footnote">Activation codes expire after 24 hours and are single-use. Never share your email verification code.</p>
+  </div></AuthCard>;
+}
+
 function AccessPending({ user, logout }: { user: User; logout: () => Promise<void> }) {
   return <AuthCard><div className="auth-form-wrap"><div className="auth-mark"><ShieldCheck size={20}/></div><p className="auth-kicker">ACCESS NOT YET ASSIGNED</p><h2>Your account is secure</h2><p className="auth-subtitle">Signed in as {user.email}. An authenticated account does not grant institution access by itself. Ask an institution administrator to invite this address.</p><button className="auth-primary" onClick={()=>void logout()}>Sign out <ArrowRight size={17}/></button></div></AuthCard>;
 }
@@ -110,6 +233,7 @@ export function AuthExperience({ children }: { children: (state: AuthRenderState
   useEffect(()=>{if(!isSupabaseConfigured)return;let active=true;const client=getSupabaseClient();client.auth.getSession().then(async({data})=>{if(!active)return;const current=data.session;if(current){const {data:userData,error}=await client.auth.getUser();if(!active)return;if(error||!userData.user){await client.auth.signOut();setSession(null);}else setSession(current);}setAuthReady(true);}).catch(()=>{if(active){setSession(null);setAuthReady(true);}});const {data:{subscription}}=client.auth.onAuthStateChange((_event,next)=>{if(!active)return;setSession(next);if(_event==="SIGNED_OUT"){setAccess(null);setAccessReady(false);}});return()=>{active=false;subscription.unsubscribe();};},[]);
   useEffect(()=>{if(session){setAccessReady(false);void refreshAccess();}else{setAccess(null);setAccessReady(false);}},[session,refreshAccess]);
   if(!authReady)return <AuthCard><div className="auth-form-wrap auth-loading"><LoaderCircle className="spin"/><p>Checking your secure session…</p></div></AuthCard>;
+  if(page==="activate-admin")return <AdminActivationScreen unavailable={!isSupabaseConfigured}/>;
   if(page==="recover")return <RecoverScreen unavailable={!isSupabaseConfigured}/>;
   if(page==="reset-password")return <ResetPasswordScreen unavailable={!isSupabaseConfigured} hasSession={Boolean(session)}/>;
   if(page==="accept-invitation"){
