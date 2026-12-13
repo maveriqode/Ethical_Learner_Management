@@ -1,5 +1,5 @@
 begin;
-select plan(70);
+select plan(74);
 
 -- Synthetic identities only. These fixtures live in the disposable local DB and roll back.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -234,6 +234,19 @@ select lives_ok(
   'authorized staff can withdraw an active consent'
 );
 select is((select status from public.guardian_consent_records where id=current_setting('test.guardian_consent_id')::uuid),'withdrawn','withdrawal is retained as a status transition');
+select throws_ok(
+  $q$SELECT public.record_guardian_consent(current_setting('test.guardian_relationship_id')::uuid,'billing','adult_with_lawful_guardian','notice-2026-01','signed_form','ADULT-CONSENT-REF',NULL)$q$,
+  '42501','lawful_guardian_relationship_required','adult consent basis requires a lawful guardian relationship'
+);
+select set_config('test.guardian_second_consent_id',public.record_guardian_consent(
+  current_setting('test.guardian_relationship_id')::uuid,'billing','child','notice-2026-01','signed_form','CONSENT-REF-002',NULL
+)::text,true);
+select lives_ok(
+  $q$SELECT public.revoke_guardian_relationship(current_setting('test.guardian_relationship_id')::uuid)$q$,
+  'authorized staff can revoke a guardian relationship and its active consents'
+);
+select is((select verification_status from public.guardian_relationships where id=current_setting('test.guardian_relationship_id')::uuid),'revoked','guardian relationship revocation is retained');
+select is((select status from public.guardian_consent_records where id=current_setting('test.guardian_second_consent_id')::uuid),'withdrawn','relationship revocation withdraws active purpose-specific consent');
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 select throws_ok(
   $q$SELECT public.create_guardian_relationship('aaaaaaaa-2000-4000-8000-000000000003','parent','Unauthorized Guardian',NULL,NULL,'signed_form','UNAUTHORIZED-REF')$q$,
