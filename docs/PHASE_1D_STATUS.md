@@ -9,7 +9,7 @@
 
 ### Academic operations slice
 - Admissions enquiries/applications, courses, mentor profiles, batch schedules, attendance sessions/records, learner contacts and private document metadata.
-- Branch-scoped Admissions, Learners, Courses & Batches, Mentors & Staff and Attendance screens.
+- Branch-scoped Admissions, Learners, Courses & Batches, Mentors & Staff and Attendance screens; admins/admissions can create batches through an audited role-checked RPC.
 - Typed service functions and admission audit triggers.
 
 ### Additional operational modules
