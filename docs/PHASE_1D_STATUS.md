@@ -44,6 +44,9 @@
 - Guardian relationships and consent records are RLS-protected; verification requires a different staff member from the creator, consent is purpose-specific and evidence-referenced, and withdrawals/expiry/revocation are audited.
 - Attendance session creation, learner marking and admin/admissions session locking UI; locked sessions reject record writes.
 - Finance manual receipt entry with invoice-row locking, currency/balance validation, automatic invoice status sync and audit event.
+- Phase 1Q guardian register: branch-scoped parent/legal guardian relationships, evidence-reference-backed verification by a different staff member, purpose-specific consent with notice version and method, optional expiry, withdrawal and relationship revocation. Revocation withdraws active consents and audits each change. Direct browser DML is revoked; mutations use guarded RPCs.
+- Guardian records do not create guardian accounts, portal access, learner-record grants or notifications. Identity documents are not stored. Age/lawful-guardian basis, actual consent evidence, notice and retention still require institution policy and legal review.
+- Institution-level admin/admissions roles receive active branch choices in access context, while branch-scoped roles remain limited to explicitly assigned active branches.
 
 ## Still not complete
 
@@ -62,23 +65,22 @@
 
 ## Verification state
 
-The current pgTAP suites declare 62 tenant-foundation assertions, 67 academic-operation assertions and 60 operations/platform-security assertions (189 total). GitHub Actions run #177 passed the previous 161-assertion baseline, including the invitation concurrency test. The new Phase 1Q guardian consent migration and additional 28 assertions were added after that baseline and are awaiting current-head validation.
+The current pgTAP suites declare **76 tenant-foundation + 67 academic/guardian + 74 operations/platform-security = 217 assertions**. GitHub Actions run **#206** passed on commit `4d627b0659b91e6e30b2c1d8397dfc84e30070c6`.
 
-The latest fully completed GitHub Actions run (#177) passed the pre-Phase-1Q baseline. A new current-head run (#201) has been created for the guardian-consent changes; its result is pending. The completed baseline covered:
-- `npm ci`
-- High-severity dependency audit (`npm audit --audit-level=high`)
-- `npm run typecheck`
-- `npm test`
-- `npm run test:edge-security`
-- `npm run build`
-- `supabase db lint --schema public,app_private --fail-on warning`
-- `npm run test:security` (217 pgTAP assertions plus invitation concurrency test)
+Verified in run #206:
+- Node 22 dependency install and high-severity npm audit
+- TypeScript typecheck
+- Unit tests
+- Edge Function security checks
+- Production build
+- Disposable local Supabase startup and all migrations applied
+- `supabase db lint --schema public,app_private --fail-on warning` — no schema errors
+- `npm run test:security` — 217 pgTAP assertions across all three suites passed
+- Invitation concurrency test — one simultaneous acceptance returned `accepted`, the other `already_used`
 
-The current-head validation run #201 must pass before merge. The new guardian-consent migration adds branch-scoped guardian relationship records, independent relationship verification, purpose-specific consent, notice/evidence references, expiry, withdrawal and relationship revocation. Mutations are guarded security-definer RPCs; direct browser DML is revoked. Revoking a relationship withdraws its active consents. No guardian login, portal, learner-data access or notification entitlement is created. Legal basis and actual consent evidence remain subject to institutional policy and counsel.
+The tests include positive and negative guardian workflow coverage: relationship creation starts pending; the creator cannot verify their own relationship; a different in-scope administrator can verify; purpose-specific consent can be recorded and withdrawn; an adult-with-lawful-guardian basis is rejected for an ordinary parent relationship; relationship revocation withdraws active consents; and a mentor cannot create guardian records. Institution-level branch choice access is also covered.
 
-The committed dependency lockfile uses patched Vitest 4.1.12. The validation workflow runs on Node 22 and uses a disposable local Supabase stack. These results validate the code and migrations in the feature branch only; they do not establish production readiness. Browser/mobile end-to-end tests, accessibility review, load testing, penetration testing and independent security review remain outstanding.
-
-The migration set must not be applied to hosted Supabase until independent review and explicit release approval.
+These results validate the feature-branch code and migrations in a disposable local Supabase stack only. They do not establish production readiness. Browser/mobile end-to-end tests, accessibility review, load testing, penetration testing, independent security review, DPDP/legal review and operational restore/retention proof remain outstanding. The migration set must not be applied to hosted Supabase until independent review and explicit release approval.
 
 ## Explicit safety boundaries
 
