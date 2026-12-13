@@ -1,0 +1,49 @@
+name: Management OS validation
+
+on:
+  pull_request:
+  push:
+    branches:
+      - feature/phase-1d-academic-operations
+
+permissions:
+  contents: read
+
+concurrency:
+  group: management-os-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Typecheck, unit tests and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  database-security:
+    name: Local Supabase migrations and security tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Start disposable local Supabase
+        run: npx supabase start
+      - name: Run migration, pgTAP and concurrency security suite
+        run: npm run test:security
+      - name: Stop local Supabase
+        if: always()
+        run: npx supabase stop --no-backup
