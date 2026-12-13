@@ -12,6 +12,7 @@ export function toMinorUnits(raw: string, label = "Amount", allowZero = false): 
 }
 
 export function formatMoney(minor: unknown, currency: unknown = "INR"): string {
+  if (minor === null || minor === undefined || minor === "") return "—";
   const amount = Number(minor);
   if (!Number.isFinite(amount)) return "—";
   const code = String(currency || "INR").toUpperCase();
