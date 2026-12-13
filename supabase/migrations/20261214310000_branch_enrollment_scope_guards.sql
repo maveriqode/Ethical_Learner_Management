@@ -33,6 +33,7 @@ DECLARE
   v_session public.attendance_sessions%ROWTYPE;
   v_student_branch uuid;
 BEGIN
+  NEW.marked_at:=statement_timestamp();
   SELECT * INTO v_session FROM public.attendance_sessions
   WHERE id=NEW.session_id AND institution_id=NEW.institution_id AND branch_id=NEW.branch_id
   FOR SHARE;
@@ -74,6 +75,8 @@ DECLARE
   v_assessment public.assessments%ROWTYPE;
   v_student_branch uuid;
 BEGIN
+  NEW.submitted_at:=statement_timestamp();
+  NEW.status:='submitted';
   SELECT * INTO v_assessment FROM public.assessments
   WHERE id=NEW.assessment_id AND institution_id=NEW.institution_id AND branch_id=NEW.branch_id
   FOR SHARE;
