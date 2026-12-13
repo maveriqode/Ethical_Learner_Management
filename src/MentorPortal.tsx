@@ -5,6 +5,7 @@ import { getSupabaseClient } from "./lib/supabase";
 
 type Props = { user: User; logout: () => Promise<void> };
 type Row = Record<string, string | number | null>;
+type AttendanceRosterRow = { student_profile_id: string; display_name: string; status: "unmarked" | "present" | "absent" | "late" | "excused"; note: string };
 type Section = "Overview" | "My batches" | "Attendance" | "Live classes" | "Assessments" | "Submissions";
 
 const dateLabel = (value: unknown, includeTime = false) => {
@@ -34,6 +35,10 @@ export default function MentorPortal({ user, logout }: Props) {
   const [gradeMarks, setGradeMarks] = useState("");
   const [gradeFeedback, setGradeFeedback] = useState("");
   const [savingGrade, setSavingGrade] = useState(false);
+  const [attendanceSessionId, setAttendanceSessionId] = useState("");
+  const [attendanceRoster, setAttendanceRoster] = useState<AttendanceRosterRow[]>([]);
+  const [loadingAttendance, setLoadingAttendance] = useState(false);
+  const [savingAttendance, setSavingAttendance] = useState(false);
 
   async function loadWorkspace(showRefresh = false) {
     if (showRefresh) setRefreshing(true); else setLoading(true);
@@ -54,7 +59,7 @@ export default function MentorPortal({ user, logout }: Props) {
       }
       const [batchResult, sessionResult, classResult, assessmentResult] = await Promise.all([
         db.from("batches").select("id,code,display_name,status,branch_id").in("id", batchIds),
-        db.from("attendance_sessions").select("id,batch_id,session_date,starts_at,ends_at,status").in("batch_id", batchIds).order("session_date", { ascending: false }).limit(50),
+        db.from("attendance_sessions").select("id,institution_id,branch_id,batch_id,session_date,starts_at,ends_at,status").in("batch_id", batchIds).order("session_date", { ascending: false }).limit(50),
         db.from("live_class_sessions").select("id,batch_id,title,starts_at,ends_at,status,provider").in("batch_id", batchIds).order("starts_at", { ascending: false }).limit(50),
         db.from("assessments").select("id,batch_id,title,assessment_type,total_marks,status,opens_at,closes_at").in("batch_id", batchIds).order("created_at", { ascending: false }).limit(50)
       ]);
@@ -86,6 +91,85 @@ export default function MentorPortal({ user, logout }: Props) {
   useEffect(() => {
     void loadWorkspace();
   }, [user.id]);
+
+  async function loadAttendanceRoster(sessionId: string) {
+    setAttendanceSessionId(sessionId);
+    setAttendanceRoster([]);
+    if (!sessionId) return;
+    const session = sessions.find(row => String(row.id) === sessionId);
+    if (!session || session.status !== "open") {
+      setError("Choose an open attendance session from one of your active batches.");
+      return;
+    }
+    setLoadingAttendance(true);
+    setError("");
+    try {
+      const db = getSupabaseClient();
+      const { data: enrollments, error: enrollmentError } = await db.from("enrollments")
+        .select("student_profile_id,starts_at,ends_at")
+        .eq("institution_id", String(session.institution_id))
+        .eq("branch_id", String(session.branch_id))
+        .eq("batch_id", String(session.batch_id))
+        .in("status", ["active", "completed"]);
+      if (enrollmentError) throw enrollmentError;
+      const sessionAt = new Date(String(session.starts_at)).getTime();
+      const learnerIds = [...new Set((enrollments ?? [])
+        .filter(row => new Date(row.starts_at).getTime() <= sessionAt && (!row.ends_at || new Date(row.ends_at).getTime() > sessionAt))
+        .map(row => row.student_profile_id))];
+      if (!learnerIds.length) {
+        setAttendanceRoster([]);
+        return;
+      }
+      const [profiles, existing] = await Promise.all([
+        db.from("student_profiles").select("id,display_name").in("id", learnerIds).order("display_name"),
+        db.from("attendance_records").select("student_profile_id,status,note").eq("session_id", sessionId)
+      ]);
+      if (profiles.error) throw profiles.error;
+      if (existing.error) throw existing.error;
+      const current = new Map((existing.data ?? []).map(row => [row.student_profile_id, row]));
+      setAttendanceRoster((profiles.data ?? []).map(row => ({
+        student_profile_id: row.id,
+        display_name: row.display_name,
+        status: (current.get(row.id)?.status ?? "unmarked") as AttendanceRosterRow["status"],
+        note: current.get(row.id)?.note ?? ""
+      })));
+    } catch {
+      setError("The enrolled learner roster could not be loaded for this attendance session.");
+    } finally {
+      setLoadingAttendance(false);
+    }
+  }
+
+  function updateAttendanceRoster(studentId: string, patch: Partial<Pick<AttendanceRosterRow, "status" | "note">>) {
+    setAttendanceRoster(rows => rows.map(row => row.student_profile_id === studentId ? { ...row, ...patch } : row));
+  }
+
+  async function saveAttendance() {
+    const records = attendanceRoster.filter(row => row.status !== "unmarked")
+      .map(row => ({ student_profile_id: row.student_profile_id, status: row.status, note: row.note || null }));
+    if (!attendanceSessionId || !records.length) {
+      setError("Mark at least one learner before saving attendance.");
+      return;
+    }
+    setSavingAttendance(true);
+    setError("");
+    setNotice("");
+    try {
+      const { error: rpcError } = await getSupabaseClient().rpc("bulk_mark_attendance", {
+        p_session_id: attendanceSessionId,
+        p_records: records
+      });
+      if (rpcError) throw rpcError;
+      setNotice(records.length + " attendance records saved through the assigned-batch workflow.");
+      setAttendanceRoster([]);
+      setAttendanceSessionId("");
+      await loadWorkspace(true);
+    } catch {
+      setError("Attendance could not be saved. The session may be locked or your batch assignment may have changed.");
+    } finally {
+      setSavingAttendance(false);
+    }
+  }
 
   async function saveGrade() {
     if (!gradeSubmissionId || gradeMarks === "") return;
@@ -168,7 +252,7 @@ export default function MentorPortal({ user, logout }: Props) {
                 : empty("No upcoming classes scheduled", "Scheduled live classes for your active batches will appear here.")}</section>
           </>}
           {section === "My batches" && <section className="mentor-panel"><div className="mentor-panel-heading"><div><span>TEACHING ASSIGNMENTS</span><h2>My batches</h2><p>Your currently active batch assignments.</p></div></div>{table(batches,[{key:"code",label:"Batch code"},{key:"display_name",label:"Batch name"},{key:"branch_id",label:"Branch reference"},{key:"status",label:"Status",format:row=>status(row.status)}])}</section>}
-          {section === "Attendance" && <section className="mentor-panel"><div className="mentor-panel-heading"><div><span>CLASS RECORDS</span><h2>Attendance sessions</h2><p>Sessions associated with your active batches.</p></div></div>{table(sessions,[{key:"session_date",label:"Session date",format:row=>dateLabel(row.session_date)},{key:"batch_id",label:"Batch",format:row=>batchLabel(row.batch_id)},{key:"starts_at",label:"Starts",format:row=>dateLabel(row.starts_at,true)},{key:"ends_at",label:"Ends",format:row=>dateLabel(row.ends_at,true)},{key:"status",label:"Status",format:row=>status(row.status)}])}</section>}
+          {section === "Attendance" && <section className="mentor-panel"><div className="mentor-panel-heading"><div><span>CLASS RECORDS</span><h2>Attendance sessions</h2><p>Review sessions and mark attendance for learners enrolled in your active batches.</p></div></div>{sessions.some(row => row.status === "open") && <div className="mentor-grade-form"><div><span>ATTENDANCE WORKFLOW</span><h3>Mark batch attendance</h3><p>Only learners enrolled in the selected assigned batch are shown. Locked sessions cannot be changed.</p></div><label>Open session<select value={attendanceSessionId} onChange={event => void loadAttendanceRoster(event.target.value)}><option value="">Choose an open session</option>{sessions.filter(row => row.status === "open").map(row => <option key={String(row.id)} value={String(row.id)}>{dateLabel(row.session_date)} · {batchLabel(row.batch_id)}</option>)}</select></label>{loadingAttendance ? <div className="mentor-empty"><LoaderCircle className="mentor-spin"/> Loading enrolled learners…</div> : attendanceSessionId ? <div className="mentor-table-wrap"><table className="mentor-table"><thead><tr><th>Learner</th><th>Attendance</th><th>Note</th></tr></thead><tbody>{attendanceRoster.map(row => <tr key={row.student_profile_id}><td><strong>{row.display_name}</strong></td><td><select aria-label={"Attendance for "+row.display_name} value={row.status} onChange={event => updateAttendanceRoster(row.student_profile_id,{status:event.target.value as AttendanceRosterRow["status"]})}><option value="unmarked">Not marked</option><option value="present">Present</option><option value="absent">Absent</option><option value="late">Late</option><option value="excused">Excused</option></select></td><td><input value={row.note} maxLength={1000} onChange={event => updateAttendanceRoster(row.student_profile_id,{note:event.target.value})} placeholder="Optional note"/></td></tr>)}</tbody></table>{!attendanceRoster.length && <p className="academic-no-data">No learners were enrolled in this batch at the session time.</p>}</div> : null}<button className="mentor-primary" disabled={savingAttendance || loadingAttendance || !attendanceRoster.some(row => row.status !== "unmarked")} onClick={() => void saveAttendance()}>{savingAttendance ? <LoaderCircle size={16} className="mentor-spin"/> : <CheckCircle2 size={16}/>} Save attendance</button></div>}{table(sessions,[{key:"session_date",label:"Session date",format:row=>dateLabel(row.session_date)},{key:"batch_id",label:"Batch",format:row=>batchLabel(row.batch_id)},{key:"starts_at",label:"Starts",format:row=>dateLabel(row.starts_at,true)},{key:"ends_at",label:"Ends",format:row=>dateLabel(row.ends_at,true)},{key:"status",label:"Status",format:row=>status(row.status)}])}</section>}
           {section === "Live classes" && <section className="mentor-panel"><div className="mentor-panel-heading"><div><span>CLASS SCHEDULE</span><h2>Live classes</h2><p>Provider links and schedule details configured by your institution.</p></div></div>{table(classes,[{key:"title",label:"Class"},{key:"batch_id",label:"Batch",format:row=>batchLabel(row.batch_id)},{key:"provider",label:"Provider",format:row=>titleCase(row.provider)},{key:"starts_at",label:"Starts",format:row=>dateLabel(row.starts_at,true)},{key:"status",label:"Status",format:row=>status(row.status)}])}</section>}
           {section === "Assessments" && <section className="mentor-panel"><div className="mentor-panel-heading"><div><span>LEARNING CHECKPOINTS</span><h2>Assessments</h2><p>Assessments published for your active batches.</p></div></div>{table(assessments,[{key:"title",label:"Assessment"},{key:"batch_id",label:"Batch",format:row=>batchLabel(row.batch_id)},{key:"assessment_type",label:"Type",format:row=>titleCase(row.assessment_type)},{key:"total_marks",label:"Total marks"},{key:"status",label:"Status",format:row=>status(row.status)},{key:"opens_at",label:"Opens",format:row=>dateLabel(row.opens_at,true)},{key:"closes_at",label:"Closes",format:row=>dateLabel(row.closes_at,true)}])}</section>}
           {section === "Submissions" && <section className="mentor-panel"><div className="mentor-panel-heading"><div><span>GRADING QUEUE</span><h2>Assessment submissions</h2><p>Only submissions for assessments in your active batches are listed.</p></div></div>{table(submissions,[{key:"assessment_id",label:"Assessment",format:row=>assessmentNames.get(String(row.assessment_id)) ?? "Assessment"},{key:"student_profile_id",label:"Learner reference",format:row=>String(row.student_profile_id ?? "—").slice(0,8)},{key:"status",label:"Status",format:row=>status(row.status)},{key:"submitted_at",label:"Submitted",format:row=>dateLabel(row.submitted_at,true)},{key:"marks_awarded",label:"Marks",format:row=>value(row,"marks_awarded")}])}
