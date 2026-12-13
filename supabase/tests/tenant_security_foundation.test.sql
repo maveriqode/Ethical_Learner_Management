@@ -1,5 +1,5 @@
 begin;
-select plan(132);
+select plan(106);
 
 -- Synthetic identities only. These fixtures live in the disposable local DB and roll back.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -73,7 +73,6 @@ select throws_ok(
 );
 insert into public.mentor_assignments (institution_id,branch_id,batch_id,mentor_user_id) values
  ('aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-3000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
-insert into public.invitations (id,request_id,institution_id,scope_type,target_email,requested_role,requested_by,target_user_id,membership_id,status,sent_at,expires_at) values
  ('88888888-0000-4000-8000-000000000001','88888888-0000-4000-8000-000000000011','aaaaaaaa-0000-4000-8000-000000000001','institution','expired@example.test','admissions','10000000-0000-4000-8000-000000000001','80000000-0000-4000-8000-000000000001','aaaaaaaa-1000-4000-8000-000000000008','sent',now(),now()-interval '1 minute');
 
 select ok((select relrowsecurity from pg_class where oid='public.institutions'::regclass), 'tenant table has RLS');
@@ -82,8 +81,24 @@ select is((select count(*)::int from pg_class where relnamespace='public'::regna
 select ok(not has_table_privilege('anon','public.institutions','select'), 'anon has no application table access');
 select ok(not has_table_privilege('authenticated','public.institutions','insert') and not has_table_privilege('authenticated','public.institutions','update') and not has_table_privilege('authenticated','public.institutions','delete'),'authenticated clients have no direct table mutations');
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','app_private') and p.prosecdef and p.proname = any(array['actor_has_active_membership','actor_has_role','actor_can_access_batch','actor_can_access_student','actor_can_access_membership','actor_can_access_invitation','actor_can_access_change_request','request_invitation','record_invitation_delivery','accept_invitation','accept_invitation_by_identity','get_invitation_context','revoke_invitation','request_access_change','decide_access_change']) and p.proconfig @> ARRAY['search_path=pg_catalog, pg_temp']),15,'every SECURITY DEFINER function has a fixed safe search_path');
-select ok(not has_function_privilege('anon','public.request_invitation(uuid,uuid,uuid,text,public.app_role)'::regprocedure,'execute') and has_function_privilege('authenticated','public.request_invitation(uuid,uuid,uuid,text,public.app_role)'::regprocedure,'execute'),'RPC execution is restricted to authenticated callers');
-select ok(not has_function_privilege('anon','public.get_invitation_context(uuid)'::regprocedure,'execute') and not has_function_privilege('anon','public.accept_invitation_by_identity(uuid)'::regprocedure,'execute') and has_function_privilege('authenticated','public.get_invitation_context(uuid)'::regprocedure,'execute') and has_function_privilege('authenticated','public.accept_invitation_by_identity(uuid)'::regprocedure,'execute'),'identity invitation RPC execution is authenticated-only');
+select ok(
+  NOT has_function_privilege('anon','public.request_invitation(uuid,uuid,uuid,text,public.app_role)'::regprocedure,'execute')
+  AND NOT has_function_privilege('authenticated','public.request_invitation(uuid,uuid,uuid,text,public.app_role)'::regprocedure,'execute')
+  AND NOT has_function_privilege('service_role','public.request_invitation(uuid,uuid,uuid,text,public.app_role)'::regprocedure,'execute')
+  AND NOT has_function_privilege('anon','public.record_invitation_delivery(uuid,uuid,text)'::regprocedure,'execute')
+  AND NOT has_function_privilege('authenticated','public.record_invitation_delivery(uuid,uuid,text)'::regprocedure,'execute')
+  AND NOT has_function_privilege('service_role','public.record_invitation_delivery(uuid,uuid,text)'::regprocedure,'execute')
+  AND NOT has_function_privilege('anon','public.accept_invitation(uuid)'::regprocedure,'execute')
+  AND NOT has_function_privilege('authenticated','public.accept_invitation(uuid)'::regprocedure,'execute')
+  AND NOT has_function_privilege('service_role','public.accept_invitation(uuid)'::regprocedure,'execute')
+  AND NOT has_function_privilege('anon','public.accept_invitation_by_identity(uuid)'::regprocedure,'execute')
+  AND NOT has_function_privilege('authenticated','public.accept_invitation_by_identity(uuid)'::regprocedure,'execute')
+  AND NOT has_function_privilege('service_role','public.accept_invitation_by_identity(uuid)'::regprocedure,'execute')
+  AND NOT has_function_privilege('anon','public.get_invitation_context(uuid)'::regprocedure,'execute')
+  AND NOT has_function_privilege('authenticated','public.get_invitation_context(uuid)'::regprocedure,'execute')
+  AND NOT has_function_privilege('service_role','public.get_invitation_context(uuid)'::regprocedure,'execute'),
+  'legacy invitation onboarding RPCs are disabled for every API role'
+);
 
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
@@ -145,9 +160,6 @@ select throws_ok(
   $$select public.request_access_change('90000000-0000-4000-8000-000000000004','aaaaaaaa-1000-4000-8000-000000000001','grant_role','mentor'::public.app_role,'institution',null)$$,
   '42501','self or unknown membership changes are prohibited','users cannot change their own role or membership'
 );
-select throws_ok(
-  $$select public.request_invitation('90000000-0000-4000-8000-000000000006','aaaaaaaa-0000-4000-8000-000000000001',null,'badmentor@example.test','mentor'::public.app_role)$$,
-  '42501','mentor and student invitations require a branch scope','mentor invitations require explicit branch scope'
 );
 select set_config('test.change_request_id',public.request_access_change('90000000-0000-4000-8000-000000000005','aaaaaaaa-1000-4000-8000-000000000006','grant_role','admissions'::public.app_role,'institution',null)::text,true);
 select ok(length(current_setting('test.change_request_id'))=36,'authorized administrator creates role-change request');
@@ -160,58 +172,7 @@ select is(public.decide_access_change(current_setting('test.change_request_id'):
 select is((select count(*)::int from public.role_assignments where user_id='30000000-0000-4000-8000-000000000001' and role='admissions' and status='active'),1,'approved role change becomes active');
 select is((select count(*)::int from public.audit_events where entity_id=current_setting('test.change_request_id')::uuid and action='access_change.applied'),1,'role change approval is audited');
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
-select set_config('test.invitation_id', public.request_invitation('90000000-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000001',null,'invitee@example.test','admissions')::text,true);
-select ok(length(current_setting('test.invitation_id'))=36,'authorized admin creates an invitation');
-select is(public.record_invitation_delivery(current_setting('test.invitation_id')::uuid,'60000000-0000-4000-8000-000000000001',null),'sent','delivery records unconfirmed Auth identity as pending');
-reset role;
-update auth.users set email='mismatch@example.test',email_confirmed_at=now() where id='60000000-0000-4000-8000-000000000001';
-set local role authenticated;
-select set_config('request.jwt.claims','{"sub":"60000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
-select throws_ok(
-  $$select public.accept_invitation(current_setting('test.invitation_id')::uuid)$$,
-  '42501','authenticated identity does not match the invitation','mismatched confirmed email cannot accept invitation'
-);
-reset role;
-update auth.users set email='invitee@example.test' where id='60000000-0000-4000-8000-000000000001';
-set local role authenticated;
-select set_config('request.jwt.claims','{"sub":"60000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
-select is(public.accept_invitation(current_setting('test.invitation_id')::uuid)->>'status','accepted','confirmed matching invitee accepts once');
-select is((select count(*)::int from public.role_assignments where user_id='60000000-0000-4000-8000-000000000001' and role='admissions' and status='active'),1,'acceptance activates only the invited role');
-select is(public.accept_invitation(current_setting('test.invitation_id')::uuid)->>'status','already_used','accepted invitation cannot be replayed');
-select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
-select is((select count(*)::int from public.audit_events where entity_id=current_setting('test.invitation_id')::uuid and action='invitation.accepted'),1,'invitation acceptance is audited');
 
-select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
-select set_config('test.revoked_invitation_id',public.request_invitation('90000000-0000-4000-8000-000000000002','aaaaaaaa-0000-4000-8000-000000000001',null,'revokee@example.test','admissions')::text,true);
-select is(public.record_invitation_delivery(current_setting('test.revoked_invitation_id')::uuid,'70000000-0000-4000-8000-000000000001',null),'sent','second invitation delivery is pending acceptance');
-select is(public.accept_invitation(current_setting('test.revoked_invitation_id')::uuid)->>'status','rejected','unrelated authenticated user cannot accept another user invitation');
-select is(public.revoke_invitation(current_setting('test.revoked_invitation_id')::uuid,'operator_cancelled'::text),'revoked','authorized admin revokes unused invitation');
-select is((select status from public.invitations where id=current_setting('test.revoked_invitation_id')::uuid),'revoked','revoked invitation cannot be reused');
-select is((select count(*)::int from public.audit_events where entity_id=current_setting('test.revoked_invitation_id')::uuid and action='invitation.revoked'),1,'invitation revocation is audited');
-select set_config('request.jwt.claims','{"sub":"70000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
-select is(public.accept_invitation(current_setting('test.revoked_invitation_id')::uuid)->>'status','revoked','revoked invitation acceptance is rejected');
-
-select set_config('request.jwt.claims','{"sub":"80000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
-select is(public.accept_invitation('88888888-0000-4000-8000-000000000001')->>'status','expired','expired invitation acceptance is rejected');
-select is((select status from public.institution_memberships where id='aaaaaaaa-1000-4000-8000-000000000008'),'revoked','expired invitation revokes pending membership');
-
--- A pre-existing, confirmed Auth identity links only by its own confirmed email.
-select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
-select throws_ok(
-  $$select public.request_invitation('90000000-0000-4000-8000-000000000099','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','notadmin@example.test','admissions'::public.app_role)$$,
-  '42501','invitation scope is not authorized','mentor cannot create an invitation'
-);
-select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
-select set_config('test.existing_invitation_id',public.request_invitation('90000000-0000-4000-8000-000000000010','aaaaaaaa-0000-4000-8000-000000000001',null,'existing-account@example.test','admissions')::text,true);
-select set_config('request.jwt.claims','{"sub":"80000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
-select ok(public.get_invitation_context(current_setting('test.existing_invitation_id')::uuid) is null,'nonmatching account cannot read invitation context');
-select is(public.accept_invitation_by_identity(current_setting('test.existing_invitation_id')::uuid)->>'status','rejected','different confirmed identity cannot accept an existing-account invitation');
-select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000010","role":"authenticated"}',true);
-select is(public.get_invitation_context(current_setting('test.existing_invitation_id')::uuid)->>'role','admissions','matching confirmed identity receives only its invitation role context');
-select is(public.get_invitation_context(current_setting('test.existing_invitation_id')::uuid)->>'institutionName','Tenant A','matching existing account sees its invited institution label');
-select is(public.accept_invitation_by_identity(current_setting('test.existing_invitation_id')::uuid)->>'status','accepted','existing confirmed account links and accepts atomically');
-select is(public.accept_invitation_by_identity(current_setting('test.existing_invitation_id')::uuid)->>'status','already_used','existing-account invitation cannot be replayed');
-select is((select count(*)::int from public.role_assignments where user_id='10000000-0000-4000-8000-000000000010' and role='admissions' and status='active'),1,'existing-account acceptance grants only the requested role');
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select set_config('test.guardian_relationship_id',public.create_guardian_relationship(
   'aaaaaaaa-2000-4000-8000-000000000003','parent','Guardian A','guardian-a@example.test',null,'signed_form','GUARDIAN-REF-001'
@@ -255,7 +216,6 @@ select throws_ok(
   '42501','guardian_relationship_scope_denied','mentor cannot create guardian relationship records'
 );
 reset role;
-select is((select count(*)::int from public.audit_events where entity_id=current_setting('test.existing_invitation_id')::uuid and action='invitation.acceptance_rejected' and outcome='rejected'),1,'known identity mismatch is audited once without changing the invitation');
 
 
 reset role;
