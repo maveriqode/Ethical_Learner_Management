@@ -1,5 +1,5 @@
 begin;
-select plan(106);
+select plan(110);
 
 -- Synthetic identities only. These fixtures live in the disposable local DB and roll back.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -100,6 +100,38 @@ select ok(
   AND NOT has_function_privilege('service_role','public.get_invitation_context(uuid)'::regprocedure,'execute'),
   'legacy invitation onboarding RPCs are disabled for every API role'
 );
+
+select is((
+  select count(*)::int
+  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and p.prosecdef
+    and has_function_privilege('authenticated',p.oid,'EXECUTE')
+    and (p.proconfig is null or p.proconfig[1] not like 'search_path=pg_catalog,%')
+),0,'every authenticated-executable SECURITY DEFINER RPC has a pg_catalog-first fixed search_path');
+
+select is((
+  select count(*)::int
+  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and p.prosecdef
+    and has_function_privilege('authenticated',p.oid,'EXECUTE')
+    and has_function_privilege('anon',p.oid,'EXECUTE')
+),0,'no authenticated-executable SECURITY DEFINER RPC is executable by anon');
+
+select is((
+  select count(*)::int
+  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and p.prosecdef
+    and has_function_privilege('authenticated',p.oid,'EXECUTE')
+    and has_function_privilege('public',p.oid,'EXECUTE')
+),0,'no authenticated-executable SECURITY DEFINER RPC is executable by PUBLIC');
+
+select is((
+  select count(*)::int
+  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and p.prosecdef
+    and has_function_privilege('authenticated',p.oid,'EXECUTE')
+    and p.prosrc !~* 'auth\\.uid\\(\\)|auth\\.role\\(\\)|auth\\.jwt\\('
+),0,'every authenticated-executable SECURITY DEFINER RPC reads authenticated identity context');
 
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
