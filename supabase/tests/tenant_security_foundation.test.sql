@@ -384,6 +384,17 @@ select is((select status from public.branches where id=current_setting('test.pro
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select is((current_setting('test.provisioned_payload')::jsonb->>'adminAssignmentRequired')::boolean,true,'provisioning explicitly requires separate administrator onboarding');
 select is(current_setting('test.provisioned_payload')::jsonb->>'initialAdminUserId',NULL,'provisioning does not create or assign an administrator identity');
+-- The provisioned tenant starts without an admin. Add a verified-admin fixture
+-- after asserting that boundary so lifecycle tests can still exercise tenant access.
+reset role;
+insert into public.institution_memberships(institution_id,user_id,status,invited_at,activated_at)
+values(current_setting('test.provisioned_institution')::uuid,'10000000-0000-4000-8000-000000000001','active',statement_timestamp(),statement_timestamp());
+insert into public.role_assignments(user_id,role,scope_type,institution_id,institution_membership_id,status,starts_at,assigned_by)
+select '10000000-0000-4000-8000-000000000001','admin','institution',
+       current_setting('test.provisioned_institution')::uuid,im.id,'active',statement_timestamp(),'50000000-0000-4000-8000-000000000001'
+from public.institution_memberships im
+where im.institution_id=current_setting('test.provisioned_institution')::uuid
+  and im.user_id='10000000-0000-4000-8000-000000000001';
 select set_config('request.jwt.claims','{"sub":"50000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select set_config('test.provisioned_branch_two',public.create_institution_branch(current_setting('test.provisioned_institution')::uuid,'north-campus','North Campus',NULL)::text,true);
 select is((select status from public.branches where id=current_setting('test.provisioned_branch_two')::uuid),'active','super-admin can add an active branch');
