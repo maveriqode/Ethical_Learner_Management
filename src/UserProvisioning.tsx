@@ -9,6 +9,7 @@ type Branch={id:string;institution_id:string;display_name:string;status:string};
 type ManagedUser={user_id:string;display_name:string|null;login_id:string|null;role:AppRole;scope_type:string;branch_id:string|null;role_status:string;membership_status:string;created_at:string};
 type ProvisionRole=Extract<AppRole,"admin"|"admissions"|"finance"|"mentor"|"student">;
 type Credentials={loginId:string;password:string;displayName:string;role:string};
+type PendingAccount={userId:string;institutionId:string;branchId:string|null;role:ProvisionRole;displayName:string};
 const roleLabel=(role:string)=>({admin:"Institution Admin",admissions:"Staff · Admissions",finance:"Staff · Finance",mentor:"Teacher / Mentor",student:"Student"}[role]??role);
 const safeError=(message:string)=>message.includes("account_already_exists")?"This email already has an Auth account. Use its existing credentials or the verified onboarding workflow; this tool will not overwrite an existing identity.":message.includes("staging_workflow_disabled")?"Temporary account provisioning is disabled outside the staging project.":message.includes("not_authorized")?"Your account does not have permission to manage users in this institution.": "The account operation could not be completed. Check your permissions and try again.";
 
@@ -24,6 +25,7 @@ export default function UserProvisioning({user,access,onBack}:{user:User;access:
   const [role,setRole]=useState<ProvisionRole>("student");
   const [branchId,setBranchId]=useState("");
   const [credentials,setCredentials]=useState<Credentials|null>(null);
+  const [pendingAccount,setPendingAccount]=useState<PendingAccount|null>(null);
   const [busy,setBusy]=useState(false);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
@@ -64,18 +66,37 @@ export default function UserProvisioning({user,access,onBack}:{user:User;access:
   const allowedRoles:ProvisionRole[]=isSuperAdmin?["admin","admissions","finance","mentor","student"]:["admissions","finance","mentor","student"];
   const needsBranch=role==="mentor"||role==="student";\n  const branchAllowed=role!=="admin";
   async function createAccount(event:FormEvent){
-    event.preventDefault();setBusy(true);setError("");setNotice("");setCredentials(null);
+    event.preventDefault();setBusy(true);setError("");setNotice("");setCredentials(null);setPendingAccount(null);
     try{
+      const cleanName=displayName.trim();
+      const selectedBranch=branchAllowed?(branchId||null):null;
       const {data,error:invokeError}=await getSupabaseClient().functions.invoke("staging-user-provision",{
-        body:{action:"create",institutionId,branchId:branchAllowed?(branchId||null):null,role,email:email.trim().toLowerCase(),displayName:displayName.trim()}
+        body:{action:"create",institutionId,branchId:selectedBranch,role,email:email.trim().toLowerCase(),displayName:cleanName}
       });
-      if(invokeError||!data?.loginId||!data?.temporaryPassword)throw new Error(data?.error??invokeError?.message??"account_creation_failed");
-      setCredentials({loginId:data.loginId,password:data.temporaryPassword,displayName,role:roleLabel(role)});
-      setNotice("Account created. Copy the credentials now; the temporary password is shown only in this session.");
+      if(invokeError||!data?.userId||!data?.temporaryPassword)throw new Error(data?.error??invokeError?.message??"account_creation_failed");
+      setCredentials({loginId:"Pending email confirmation",password:data.temporaryPassword,displayName:cleanName,role:roleLabel(role)});
+      setPendingAccount({userId:data.userId,institutionId,branchId:selectedBranch,role,displayName:cleanName});
+      setNotice("Auth account created but not activated. Confirm the email address manually in Supabase Auth → Users, then finalize this account below.");
       setDisplayName("");setEmail("");setBranchId("");
-      await loadScope(institutionId);
     }catch(cause){setError(safeError(cause instanceof Error?cause.message:"account_creation_failed"));}
     finally{setBusy(false);}
+  }
+  async function finalizeAccount(){
+    if(!pendingAccount)return;
+    setBusy(true);setError("");setNotice("");
+    try{
+      const {data,error:invokeError}=await getSupabaseClient().functions.invoke("staging-user-provision",{
+        body:{action:"activate",...pendingAccount}
+      });
+      if(invokeError||!data?.loginId)throw new Error(data?.error??invokeError?.message??"account_activation_failed");
+      setCredentials(current=>current?{...current,loginId:data.loginId}:null);
+      setPendingAccount(null);
+      setNotice("Account activated. The user can now sign in with the generated Login ID and temporary password.");
+      await loadScope(institutionId);
+    }catch(cause){
+      const message=cause instanceof Error?cause.message:"account_activation_failed";
+      setError(message.includes("email_confirmation_required")?"Email is not confirmed yet. Confirm the correct address in Supabase Auth → Users, then retry.":safeError(message));
+    }finally{setBusy(false);}
   }
   async function resetPassword(account:ManagedUser){
     setBusy(true);setError("");setNotice("");setCredentials(null);
@@ -121,7 +142,8 @@ export default function UserProvisioning({user,access,onBack}:{user:User;access:
           <label>Login ID<div style={{display:"flex",gap:8}}><input readOnly value={credentials.loginId}/><button type="button" className="access-refresh" onClick={()=>void copy(credentials.loginId,"Login ID")}><Copy size={15}/> Copy</button></div></label>
           <label>Temporary password<div style={{display:"flex",gap:8}}><input readOnly value={credentials.password}/><button type="button" className="access-refresh" onClick={()=>void copy(credentials.password,"Temporary password")}><Copy size={15}/> Copy</button></div></label>
         </div>
-        <p className="academic-help">Ask the user to sign in with this ID and temporary password, then change the password immediately. Credentials are not stored in the application database or sent by email.</p>
+        {pendingAccount&&<div className="academic-help">Step 1: verify the email address with the account owner. Step 2: in Supabase Dashboard → Authentication → Users, open this pending user and confirm the email. Step 3: return here and finalize activation. No email is sent by this temporary staging workflow.<button type="button" className="access-submit" style={{marginTop:12}} disabled={busy} onClick={()=>void finalizeAccount()}>{busy?<LoaderCircle className="spin" size={16}/>:<ShieldCheck size={16}/>} Finalize after email confirmation</button></div>}
+        {!pendingAccount&&<p className="academic-help">Ask the user to sign in with this ID and temporary password, then change the password immediately. Credentials are not stored in the application database or sent by email.</p>}
       </section>}
       <section className="access-card access-wide">
         <div className="access-card-heading"><div><span className="access-card-icon access-icon-blue"><Users size={17}/></span><div><h2>Institution users</h2><p>{accounts.length} role assignments · Login IDs are safe to display; email addresses are not exposed here.</p></div></div></div>
