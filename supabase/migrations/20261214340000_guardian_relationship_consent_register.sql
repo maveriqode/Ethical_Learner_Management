@@ -183,6 +183,10 @@ BEGIN
   IF v_row.verification_status<>'verified' OR v_row.verified_at IS NULL THEN
     RAISE EXCEPTION 'guardian_relationship_verification_required' USING ERRCODE='55000';
   END IF;
+  IF v_row.relationship='other'
+     OR (p_subject_basis='adult_with_lawful_guardian' AND v_row.relationship NOT IN ('legal_guardian','court_appointed_guardian')) THEN
+    RAISE EXCEPTION 'lawful_guardian_relationship_required' USING ERRCODE='42501';
+  END IF;
   IF p_purpose_code NOT IN ('education_updates','attendance','assessment_results','child_safety','billing')
      OR p_subject_basis NOT IN ('child','adult_with_lawful_guardian')
      OR p_consent_method NOT IN ('signed_form','in_person','verified_digital')
@@ -235,10 +239,45 @@ BEGIN
 END;
 $$;
 
+
+CREATE FUNCTION public.revoke_guardian_relationship(p_relationship_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $
+DECLARE v_row public.guardian_relationships%ROWTYPE;
+BEGIN
+  SELECT * INTO v_row FROM public.guardian_relationships WHERE id=p_relationship_id FOR UPDATE;
+  IF NOT FOUND OR NOT app_private.actor_has_role(v_row.institution_id,v_row.branch_id,ARRAY['admin','admissions']::public.app_role[]) THEN
+    RAISE EXCEPTION 'guardian_relationship_scope_denied' USING ERRCODE='42501';
+  END IF;
+  IF v_row.verification_status='revoked' THEN
+    RAISE EXCEPTION 'guardian_relationship_already_revoked' USING ERRCODE='55000';
+  END IF;
+  WITH withdrawn AS (
+    UPDATE public.guardian_consent_records
+    SET status='withdrawn',withdrawn_at=statement_timestamp()
+    WHERE guardian_relationship_id=p_relationship_id AND status='granted'
+    RETURNING id
+  )
+  INSERT INTO public.audit_events(institution_id,branch_id,actor_user_id,action,entity_type,entity_id,request_id,outcome)
+  SELECT v_row.institution_id,v_row.branch_id,auth.uid(),'guardian.consent_withdrawn_by_relationship_revocation',
+    'guardian_consent_records',withdrawn.id,gen_random_uuid(),'accepted' FROM withdrawn;
+  UPDATE public.guardian_relationships
+  SET verification_status='revoked',verified_by=NULL,verified_at=NULL,updated_at=statement_timestamp()
+  WHERE id=p_relationship_id;
+  INSERT INTO public.audit_events(institution_id,branch_id,actor_user_id,action,entity_type,entity_id,request_id,outcome)
+  VALUES(v_row.institution_id,v_row.branch_id,auth.uid(),'guardian.relationship_revoked','guardian_relationships',p_relationship_id,gen_random_uuid(),'accepted');
+END;
+$;
+
 REVOKE ALL ON FUNCTION public.create_guardian_relationship(uuid,text,text,text,text,text,text) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.verify_guardian_relationship(uuid,text) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.record_guardian_consent(uuid,text,text,text,text,text,timestamptz) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.withdraw_guardian_consent(uuid) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.revoke_guardian_relationship(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.revoke_guardian_relationship(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.create_guardian_relationship(uuid,text,text,text,text,text,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.verify_guardian_relationship(uuid,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.record_guardian_consent(uuid,text,text,text,text,text,timestamptz) TO authenticated;
