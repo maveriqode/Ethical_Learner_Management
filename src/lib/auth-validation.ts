@@ -21,3 +21,10 @@ export function validatePasswordConfirmation(password: string, confirmation: str
   if (password !== confirmation) return "The passwords do not match.";
   return null;
 }
+
+export function validateLoginId(value: string): string | null {
+  const loginId = value.trim().toUpperCase();
+  if (!loginId) return "Enter your Admin ID.";
+  if (!/^EL-[A-F0-9]{12}$/.test(loginId)) return "Enter a valid Admin ID.";
+  return null;
+}
