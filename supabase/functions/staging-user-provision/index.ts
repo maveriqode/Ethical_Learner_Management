@@ -1,0 +1,90 @@
+import "@supabase/functions-js/edge-runtime.d.ts"
+import { withSupabase } from "@supabase/server"
+
+const STAGING_PROJECT = "nqautevgnztparltgcup"
+const json = (body: unknown, status = 200) => Response.json(body, {
+  status,
+  headers: { "Cache-Control": "no-store", "Pragma": "no-cache" },
+})
+const uuid = (value: unknown): value is string =>
+  typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+const email = (value: unknown): value is string =>
+  typeof value === "string" && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
+const roles = ["admin", "admissions", "finance", "mentor", "student"]
+function temporaryPassword() {
+  const bytes = crypto.getRandomValues(new Uint8Array(24))
+  return Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("")
+}
+
+export default {
+  fetch: withSupabase({ auth: "user" }, async (req, ctx) => {
+    if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405)
+    const projectUrl = Deno.env.get("SUPABASE_URL") ?? ""
+    let projectHost = ""
+    try { projectHost = new URL(projectUrl).hostname } catch { /* fail closed */ }
+    if (projectHost !== `${STAGING_PROJECT}.supabase.co`) {
+      return json({ error: "staging_workflow_disabled" }, 404)
+    }
+
+    let body: Record<string, unknown>
+    try { body = await req.json() } catch { return json({ error: "invalid_json" }, 400) }
+    const action = body.action
+
+    if (action === "create") {
+      if (!uuid(body.institutionId) || (body.branchId != null && !uuid(body.branchId))
+        || !roles.includes(String(body.role)) || !email(body.email)
+        || typeof body.displayName !== "string" || body.displayName.trim().length < 2
+        || body.displayName.trim().length > 120) {
+        return json({ error: "invalid_request" }, 400)
+      }
+
+      const password = temporaryPassword()
+      const normalizedEmail = body.email.trim().toLowerCase()
+      const { data: created, error: createError } = await ctx.supabaseAdmin.auth.admin.createUser({
+        email: normalizedEmail,
+        password,
+        email_confirm: true,
+        user_metadata: { display_name: body.displayName.trim(), provisioning_mode: "staging_manual" },
+      })
+      if (createError || !created.user) {
+        const duplicate = createError?.code === "email_exists" || createError?.code === "user_already_exists"
+        return json({ error: duplicate ? "account_already_exists" : "account_creation_failed" }, duplicate ? 409 : 502)
+      }
+
+      const { data: provisioned, error: provisionError } = await ctx.supabase.rpc("provision_staging_user", {
+        p_user_id: created.user.id,
+        p_institution_id: body.institutionId,
+        p_branch_id: body.branchId ?? null,
+        p_role: body.role,
+        p_display_name: body.displayName.trim(),
+      })
+      if (provisionError || !provisioned?.loginId) {
+        await ctx.supabaseAdmin.auth.admin.deleteUser(created.user.id)
+        return json({ error: "account_not_authorized_or_provisioning_failed" }, 403)
+      }
+      return json({
+        status: "created",
+        loginId: provisioned.loginId,
+        temporaryPassword: password,
+        displayName: body.displayName.trim(),
+        role: body.role,
+        institutionId: body.institutionId,
+      })
+    }
+
+    if (action === "reset-password") {
+      if (!uuid(body.institutionId) || !uuid(body.userId)) return json({ error: "invalid_request" }, 400)
+      const { data: allowed, error: permissionError } = await ctx.supabase.rpc("can_reset_staging_user_password", {
+        p_institution_id: body.institutionId,
+        p_target_user_id: body.userId,
+      })
+      if (permissionError || allowed !== true) return json({ error: "password_reset_not_authorized" }, 403)
+      const password = temporaryPassword()
+      const { error: resetError } = await ctx.supabaseAdmin.auth.admin.updateUserById(body.userId, { password })
+      if (resetError) return json({ error: "password_reset_failed" }, 502)
+      return json({ status: "reset", temporaryPassword: password })
+    }
+
+    return json({ error: "invalid_action" }, 400)
+  }),
+}
