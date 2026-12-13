@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(7);
+SELECT plan(8);
 
 SELECT has_function('public','get_my_live_classes',ARRAY[]::text[],'Student live-class RPC exists');
 
@@ -30,6 +30,12 @@ SELECT ok(
   AND pg_get_functiondef('public.get_my_live_classes()'::regprocedure) ILIKE '%e.status = ''active''%'
   AND pg_get_functiondef('public.get_my_live_classes()'::regprocedure) ILIKE '%im.status = ''active''%',
   'Live classes are limited to the authenticated student's active membership and enrollments'
+);
+
+SELECT ok(
+  pg_get_functiondef('public.get_my_live_classes()'::regprocedure) ILIKE '%actor_has_role%'
+  AND pg_get_functiondef('public.get_my_live_classes()'::regprocedure) ILIKE '%student%',
+  'Live class access requires the active student role'
 );
 
 SELECT is(
