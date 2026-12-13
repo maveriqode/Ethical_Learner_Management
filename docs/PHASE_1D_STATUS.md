@@ -59,9 +59,9 @@
 
 ## Verification state
 
-The current pgTAP suites declare 59 tenant-foundation assertions, 39 academic-operation assertions and 60 operations/platform-security assertions (158 total). Assertion counts are statically aligned with their plan declarations; this does not mean the current branch has passed the suites.
+The current pgTAP suites declare 62 tenant-foundation assertions, 39 academic-operation assertions and 60 operations/platform-security assertions (161 total). Assertion counts are statically aligned with their plan declarations; this does not mean the current branch has passed the suites.
 
-The GitHub connector used here can update repository files but cannot run this repository's local Node/Supabase toolchain. A GitHub Actions validation workflow is present. A CI run applied the migrations through the branch/enrollment guard migration and passed Supabase schema lint. Its frontend job passed typecheck, unit tests, Edge Function security checks and production build. The database test job then exposed an outdated tenant test fixture that attempted a cross-branch enrollment; the fixture has been corrected and a regression assertion added. The latest full run is queued; no passing result for the current head is confirmed. Consequently, none of the following are claimed as passing on the current branch:
+The GitHub connector used here can update repository files but cannot run this repository's local Node/Supabase toolchain. A GitHub Actions validation workflow is present. A CI run applied migrations through the branch/enrollment guard migration and passed Supabase schema lint. Its frontend job passed typecheck, unit tests, Edge Function security checks and production build. The database test job exposed an outdated cross-branch enrollment fixture; that fixture has been corrected with an explicit rejection test. Platform super-admin directory RLS and access-context integration tests have also been added. The latest full run is queued; no passing result for the current head is confirmed. Consequently, none of the following are claimed as passing on the current branch:
 - `npm ci`
 - `npm run typecheck`
 - `npm test`
