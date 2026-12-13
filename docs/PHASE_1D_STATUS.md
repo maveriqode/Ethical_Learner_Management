@@ -1,4 +1,4 @@
-# Management OS — Phase 1D–1P implementation status
+# Management OS — Phase 1D–1Q implementation status
 
 ## What is present on this feature branch
 
@@ -19,6 +19,7 @@
 - Certificate drafts with admin-controlled issue/revoke lifecycle; public verification, signed PDF generation and eligibility automation are not complete.
 - Institution announcements and user notification inbox data model.
 - Branch-scoped operational record-count reports.
+- Staff-managed Guardian & Consent register for relationship requests, independent verification, purpose-specific consent, withdrawal and relationship revocation. No guardian login or learner-record access is created.
 - Dedicated module workspaces with create forms for assessment drafts, invoices, live-class sessions, certificate drafts and announcements.
 
 ### Security work added
@@ -39,6 +40,8 @@
 - Branch-scoped student invitations; after verified acceptance, an approved application can be converted into a student profile and batch enrollment through an audited server-side RPC that verifies the accepted branch-scoped student invitation.
 - Database-level branch/enrollment integrity guards now bind attendance, assessment submissions, fee invoices and certificates to the learner's actual branch and enrollment; assessment and attendance timestamps are server-authoritative.
 - Read-only platform super-admin institution and branch directory; platform role is included in the access context and checked by a dedicated security-definer helper and RLS policies.
+- Institution-scoped staff receive all active branches in their access context; branch-scoped staff receive only assigned branches.
+- Guardian relationships and consent records are RLS-protected; verification requires a different staff member from the creator, consent is purpose-specific and evidence-referenced, and withdrawals/expiry/revocation are audited.
 - Attendance session creation, learner marking and admin/admissions session locking UI; locked sessions reject record writes.
 - Finance manual receipt entry with invoice-row locking, currency/balance validation, automatic invoice status sync and audit event.
 
@@ -69,7 +72,7 @@ The latest fully completed GitHub Actions run (#177) passed the pre-Phase-1Q bas
 - `npm run test:edge-security`
 - `npm run build`
 - `supabase db lint --schema public,app_private --fail-on warning`
-- `npm run test:security` (161 pgTAP assertions plus invitation concurrency test)
+- `npm run test:security` (217 pgTAP assertions plus invitation concurrency test)
 
 The current-head validation run #201 must pass before merge. The new guardian-consent migration adds branch-scoped guardian relationship records, independent relationship verification, purpose-specific consent, notice/evidence references, expiry, withdrawal and relationship revocation. Mutations are guarded security-definer RPCs; direct browser DML is revoked. Revoking a relationship withdraws its active consents. No guardian login, portal, learner-data access or notification entitlement is created. Legal basis and actual consent evidence remain subject to institutional policy and counsel.
 
