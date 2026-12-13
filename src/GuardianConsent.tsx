@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { AlertTriangle, CheckCircle2, ClipboardList, LoaderCircle, Plus, RefreshCw, ShieldCheck } from "lucide-react";
-import type { User } from "@supabase/supabase-js";
 import type { AccessContext } from "./lib/tenant-security";
 import { getSupabaseClient } from "./lib/supabase";
 
-type Props={user:User;access:AccessContext|null;onBack:()=>void};
+type Props={access:AccessContext|null;onBack:()=>void};
 type Student={id:string;display_name:string;status:string};
 type Relationship={id:string;student_profile_id:string;relationship:string;guardian_full_name:string;guardian_email:string|null;guardian_phone:string|null;verification_status:string;verification_method:string;verification_reference:string|null;created_by:string;created_at:string};
 type Consent={id:string;guardian_relationship_id:string;student_profile_id:string;purpose_code:string;subject_basis:string;notice_version:string;status:string;received_at:string;expires_at:string|null;evidence_reference:string|null};
 
-export default function GuardianConsent({user,access,onBack}:Props){
+export default function GuardianConsent({access,onBack}:Props){
   const scopes=useMemo(()=>(access?.memberships??[]).filter(m=>m.membershipStatus==="active"&&m.roles.some(r=>["admin","admissions"].includes(r.role)&&r.status==="active")).flatMap(m=>m.branches.filter(b=>b.status==="active").map(b=>({institutionId:m.institutionId,branchId:b.branchId}))).filter((s,i,a)=>a.findIndex(x=>x.institutionId===s.institutionId&&x.branchId===s.branchId)===i),[access]);
   const [scopeKey,setScopeKey]=useState("");
   const scope=scopes.find(s=>`${s.institutionId}:${s.branchId}`===scopeKey)??scopes[0];
