@@ -43,6 +43,8 @@ jobs:
       - run: npm ci
       - name: Start disposable local Supabase
         run: npx supabase start
+      - name: Lint local database schema
+        run: npx supabase db lint --schema public,app_private --fail-on warning
       - name: Run migration, pgTAP and concurrency security suite
         run: npm run test:security
       - name: Stop local Supabase
