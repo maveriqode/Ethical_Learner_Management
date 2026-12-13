@@ -3,6 +3,7 @@ import { getSupabaseClient } from "./supabase";
 export type AppRole = "super_admin" | "admin" | "admissions" | "finance" | "mentor" | "student";
 export type AccessContext = {
   userId: string | null;
+  platformRoles?: Array<{ role: AppRole; status: string; startsAt: string; endsAt: string | null }>;
   memberships: Array<{
     institutionId: string;
     membershipId: string;
