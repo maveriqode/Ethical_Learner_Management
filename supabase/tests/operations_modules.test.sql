@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(56);
+SELECT plan(59);
 
 SELECT has_table('public','fee_invoices');
 SELECT has_table('public','fee_receipts');
@@ -72,6 +72,10 @@ SELECT ok((SELECT count(*)=1 FROM pg_trigger WHERE tgname='institution_announcem
 
 SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='fee_invoice_student_branch_guard' AND NOT tgisinternal),'fee invoice student must belong to invoice branch');
 SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='certificate_student_branch_guard' AND NOT tgisinternal),'certificate student must belong to certificate branch');
+
+SELECT ok(has_function_privilege('authenticated','app_private.actor_is_super_admin()','EXECUTE'),'authenticated can evaluate platform super-admin identity helper');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='institutions' AND policyname='institutions_platform_read'),'platform super-admin can read institution directory through RLS');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='branches' AND policyname='branches_platform_read'),'platform super-admin can read branch directory through RLS');
 
 SELECT * FROM finish();
 ROLLBACK;
