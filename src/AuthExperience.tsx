@@ -238,7 +238,7 @@ export function AdminActivationScreen({ unavailable }: { unavailable: boolean })
 }
 
 function AccessPending({ user, logout }: { user: User; logout: () => Promise<void> }) {
-  return <AuthCard><div className="auth-form-wrap"><div className="auth-mark"><ShieldCheck size={20}/></div><p className="auth-kicker">ACCESS NOT YET ASSIGNED</p><h2>Your account is secure</h2><p className="auth-subtitle">Signed in as {user.email}. An authenticated account does not grant institution access by itself. Ask an institution administrator to invite this address.</p><button className="auth-primary" onClick={()=>void logout()}>Sign out <ArrowRight size={17}/></button></div></AuthCard>;
+  return <AuthCard><div className="auth-form-wrap"><div className="auth-mark"><ShieldCheck size={20}/></div><p className="auth-kicker">ACCESS NOT YET ASSIGNED</p><h2>Your account is secure</h2><p className="auth-subtitle">Signed in as {user.email}. An authenticated account does not grant institution access by itself. Ask your institution administrator to create a direct Login ID and temporary password for you.</p><button className="auth-primary" onClick={()=>void logout()}>Sign out <ArrowRight size={17}/></button></div></AuthCard>;
 }
 
 export function AuthExperience({ children }: { children: (state: AuthRenderState) => ReactNode }) {
