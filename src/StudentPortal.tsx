@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { ArrowRight, Award, Bell, BookOpen, CalendarCheck, CheckCircle2, ChevronRight, CircleHelp, Clock3, FileText, GraduationCap, LayoutDashboard, LoaderCircle, LogOut, Menu, Receipt, ShieldCheck, Sparkles, Wallet } from "lucide-react";
+import { ArrowRight, Award, Bell, BookOpen, CalendarCheck, CheckCircle2, ChevronRight, CircleHelp, Clock3, FileText, GraduationCap, LayoutDashboard, LoaderCircle, LogOut, Menu, Receipt, ShieldCheck, Sparkles, Wallet, Video } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { getSupabaseClient } from "./lib/supabase";
 
@@ -9,6 +9,7 @@ type Row=Record<string,string|number|null>;
 export default function StudentPortal({user,logout}:Props){
   const [profile,setProfile]=useState<Row|null>(null);
   const [enrollments,setEnrollments]=useState<Row[]>([]);
+  const [liveClasses,setLiveClasses]=useState<Row[]>([]);
   const [attendance,setAttendance]=useState<Row[]>([]);
   const [assessments,setAssessments]=useState<Row[]>([]);
   const [availableAssessments,setAvailableAssessments]=useState<Row[]>([]);
@@ -33,22 +34,23 @@ export default function StudentPortal({user,logout}:Props){
         const p=await db.from("student_profiles").select("id,institution_id,branch_id,display_name,status").eq("user_id",user.id).limit(1).maybeSingle();
         if(p.error)throw p.error;if(!p.data)throw new Error("Your student profile is not linked yet. Contact your institution administrator.");
         const id=p.data.id;
-        const [e,a,s,f,c,n]=await Promise.all([
+        const [e,a,s,f,c,n,lc]=await Promise.all([
           db.from("enrollments").select("id,batch_id,status,starts_at,ends_at").eq("student_profile_id",id).order("starts_at",{ascending:false}),
           db.from("attendance_records").select("id,session_id,status,marked_at").eq("student_profile_id",id).order("marked_at",{ascending:false}).limit(30),
           db.from("assessment_submissions").select("id,assessment_id,status,submitted_at,marks_awarded,feedback").eq("student_profile_id",id).order("submitted_at",{ascending:false}).limit(30),
           db.from("fee_invoices").select("id,invoice_number,total_minor,currency,status,due_date").eq("student_profile_id",id).order("created_at",{ascending:false}).limit(30),
           db.from("learner_certificates").select("id,certificate_number,title,status,issued_at,expires_at").eq("student_profile_id",id).order("created_at",{ascending:false}).limit(30),
-          db.from("user_notifications").select("id,title,body,category,read_at,created_at").eq("recipient_user_id",user.id).order("created_at",{ascending:false}).limit(20)
+          db.from("user_notifications").select("id,title,body,category,read_at,created_at").eq("recipient_user_id",user.id).order("created_at",{ascending:false}).limit(20),
+          db.rpc("get_my_live_classes")
         ]);
-        const failure=[e,a,s,f,c,n].find(x=>x.error);if(failure?.error)throw failure.error;
+        const failure=[e,a,s,f,c,n,lc].find(x=>x.error);if(failure?.error)throw failure.error;
         const invoiceIds=(f.data??[]).map(x=>x.id);
         const installmentRows=invoiceIds.length?await db.from("fee_invoice_installments").select("id,invoice_id,installment_no,label,amount_minor,paid_minor,due_date,status").in("invoice_id",invoiceIds).order("due_date"):{data:[],error:null};
         if(installmentRows.error)throw installmentRows.error;
         const batchIds=(e.data??[]).map(x=>x.batch_id);
         const av=batchIds.length?await db.from("assessments").select("id,institution_id,branch_id,batch_id,title,total_marks,opens_at,closes_at").in("batch_id",batchIds).eq("status","published").order("created_at",{ascending:false}):{data:[],error:null};
         if(av.error)throw av.error;
-        if(active){setProfile(p.data as Row);setEnrollments((e.data??[]) as Row[]);setAttendance((a.data??[]) as Row[]);setAssessments((s.data??[]) as Row[]);setAvailableAssessments((av.data??[]) as Row[]);setInvoices((f.data??[]) as Row[]);setInstallments((installmentRows.data??[]) as Row[]);setCertificates((c.data??[]) as Row[]);setNotifications((n.data??[]) as Row[]);}
+        if(active){setProfile(p.data as Row);setEnrollments((e.data??[]) as Row[]);setLiveClasses((lc.data??[]) as Row[]);setAttendance((a.data??[]) as Row[]);setAssessments((s.data??[]) as Row[]);setAvailableAssessments((av.data??[]) as Row[]);setInvoices((f.data??[]) as Row[]);setInstallments((installmentRows.data??[]) as Row[]);setCertificates((c.data??[]) as Row[]);setNotifications((n.data??[]) as Row[]);}
       }catch(cause){if(active)setError(cause instanceof Error?cause.message:"Could not load your student workspace.");}
       finally{if(active)setLoading(false);}
     }
@@ -74,7 +76,7 @@ export default function StudentPortal({user,logout}:Props){
   const formatDate=(value:unknown)=>{if(!value)return "—";const date=new Date(String(value));return Number.isNaN(date.getTime())?String(value):new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short",year:"numeric"}).format(date);};
   const formatMoney=(minor:unknown,currency:unknown)=>{const amount=Number(minor);if(!Number.isFinite(amount))return "—";try{return new Intl.NumberFormat("en-IN",{style:"currency",currency:String(currency||"INR").toUpperCase(),maximumFractionDigits:2}).format(amount/100);}catch{return `₹${(amount/100).toFixed(2)}`;}};
   const statusClass=(value:unknown)=>{const status=String(value??"").toLowerCase();return status.includes("paid")||status.includes("present")||status.includes("approved")||status.includes("completed")||status.includes("issued")?"positive":status.includes("pending")||status.includes("submitted")||status.includes("scheduled")?"pending":status.includes("absent")||status.includes("overdue")||status.includes("rejected")?"negative":"neutral";};
-  const navItems=[{id:"overview",label:"Overview",Icon:LayoutDashboard},{id:"learning",label:"My learning",Icon:BookOpen},{id:"assessments",label:"Assessments",Icon:FileText},{id:"attendance",label:"Attendance",Icon:CalendarCheck},{id:"payments",label:"Fees & payments",Icon:Wallet},{id:"certificates",label:"Certificates",Icon:Award},{id:"notifications",label:"Notifications",Icon:Bell}];
+  const navItems=[{id:"overview",label:"Overview",Icon:LayoutDashboard},{id:"learning",label:"My learning",Icon:BookOpen},{id:"live-classes",label:"Live classes",Icon:Video},{id:"assessments",label:"Assessments",Icon:FileText},{id:"attendance",label:"Attendance",Icon:CalendarCheck},{id:"payments",label:"Fees & payments",Icon:Wallet},{id:"certificates",label:"Certificates",Icon:Award},{id:"notifications",label:"Notifications",Icon:Bell}];
   const scrollTo=(id:string)=>{document.getElementById(id)?.scrollIntoView({behavior:"smooth",block:"start"});setMobileOpen(false);};
   const empty=(title:string,description:string)=><div className="student-empty"><span className="student-empty-icon"><Sparkles size={19}/></span><strong>{title}</strong><p>{description}</p></div>;
   const sectionHead=(eyebrow:string,title:string,detail:string)=><div className="student-section-head"><div><span>{eyebrow}</span><h2>{title}</h2><p>{detail}</p></div></div>;
@@ -97,6 +99,9 @@ export default function StudentPortal({user,logout}:Props){
           </section>
           <section className="student-section" id="learning">{sectionHead("LEARNING SPACE","My enrolments","Your courses and batches in one view")}
             <article className="student-panel">{enrollments.length?table(["Batch","Status","Starts","Ends"],enrollments,row=><><td><strong className="student-primary-cell">{String(row.batch_id??"—").slice(0,12)}</strong></td><td><span className={`student-status ${statusClass(row.status)}`}>{String(row.status??"—")}</span></td><td>{formatDate(row.starts_at)}</td><td>{formatDate(row.ends_at)}</td></>):empty("Your learning journey starts here","Your institution has not linked a batch to your account yet. Once you're enrolled, your learning details will appear here.")}</article>
+          </section>
+          <section className="student-section" id="live-classes">{sectionHead("LIVE LEARNING","Live classes","Upcoming and currently live sessions in your active enrolled batches")}
+            <article className="student-panel">{liveClasses.length?table(["Class","Batch","Starts","Ends","Status","Join"],liveClasses,row=>{const joinUrl=typeof row.join_url==="string"&&/^https:\/\//i.test(row.join_url)?row.join_url:null;return <><td><strong className="student-primary-cell">{String(row.title??"Live class")}</strong><small>{String(row.provider??"External").replaceAll("_"," ")}</small></td><td>{String(row.batch_code??"—")} · {String(row.batch_name??"")}</td><td>{new Date(String(row.starts_at)).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}</td><td>{new Date(String(row.ends_at)).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}</td><td><span className={`student-status ${statusClass(row.status)}`}>{String(row.status??"—")}</span></td><td>{joinUrl?<a className="student-join-link" href={joinUrl} target="_blank" rel="noopener noreferrer">Join class <ArrowRight size={13}/></a>:"Link unavailable"}</>; }):empty("No upcoming live classes","Sessions scheduled for your active enrolled batches will appear here.")}</article>
           </section>
           <section className="student-section" id="assessments">{sectionHead("STAY ON TRACK","Assessments","Published work and the submissions you've completed")}
             <div className="student-feature-grid"><article className="student-panel student-assessment-panel"><div className="student-panel-heading"><span className="student-panel-icon purple"><FileText size={18}/></span><div><h3>Available assessments</h3><p>{availableAssessments.length} published in your enrolled batches</p></div></div>
