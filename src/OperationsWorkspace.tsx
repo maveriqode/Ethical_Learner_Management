@@ -17,7 +17,7 @@ const configs: Record<ModuleName,{table:string;title:string;description:string;i
 };
 export default function OperationsWorkspace({module,user,access,onBack}:Props){
   const config=configs[module];
-  const scopes=useMemo(()=>(access?.memberships??[]).filter(m=>m.membershipStatus==="active").flatMap(m=>m.branches.filter(b=>b.status==="active").map(b=>({institutionId:m.institutionId,branchId:b.branchId}))).filter((x,i,a)=>a.findIndex(y=>y.institutionId===x.institutionId&&y.branchId===x.branchId)===i),[access]);
+  const scopes=useMemo(()=>(access?.memberships??[]).filter(m=>m.membershipStatus==="active").flatMap(m=>m.branches.filter(b=>b.status==="active"&&m.roles.some(r=>r.status==="active"&&(r.scope==="institution"||(r.scope==="branch"&&r.branchId===b.branchId)))).map(b=>({institutionId:m.institutionId,branchId:b.branchId}))).filter((x,i,a)=>a.findIndex(y=>y.institutionId===x.institutionId&&y.branchId===x.branchId)===i),[access]);
   const [scopeKey,setScopeKey]=useState("");
   const scope=scopes.find(s=>s.institutionId+":"+s.branchId===scopeKey)??scopes[0];
   const [rows,setRows]=useState<Row[]>([]);
@@ -36,8 +36,9 @@ export default function OperationsWorkspace({module,user,access,onBack}:Props){
   const [showForm,setShowForm]=useState(false);
   const [fields,setFields]=useState<Record<string,string>>({});
   const writeRoles: string[]=module==="Fees & finance"?["admin","finance"]:module==="Assessments"||module==="Live classes"?["admin","mentor"]:module==="Certificates"||module==="Communication"?["admin","admissions"]:[];
-  const canWrite=Boolean(scope&&access?.memberships.some(m=>m.institutionId===scope.institutionId&&m.membershipStatus==="active"&&m.roles.some(r=>r.status==="active"&&writeRoles.includes(r.role))));
-  const canIssueCertificates=Boolean(scope&&access?.memberships.some(m=>m.institutionId===scope.institutionId&&m.membershipStatus==="active"&&m.roles.some(r=>r.role==="admin"&&r.status==="active")));
+  const hasScopedRole=(roles:string[])=>Boolean(scope&&access?.memberships.some(m=>m.institutionId===scope.institutionId&&m.membershipStatus==="active"&&m.roles.some(r=>roles.includes(r.role)&&r.status==="active"&&(r.scope==="institution"||(r.scope==="branch"&&r.branchId===scope.branchId)))));
+  const canWrite=hasScopedRole(writeRoles);
+  const canIssueCertificates=hasScopedRole(["admin"]);
   const load=useCallback(async()=>{
     if(!scope)return;
     setLoading(true);setError("");
