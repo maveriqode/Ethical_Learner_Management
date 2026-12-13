@@ -33,6 +33,7 @@ function AuthNotice({ children, error = false }: { children: ReactNode; error?: 
 
 export function LoginScreen({ invitationId, unavailable }: { invitationId?: string; unavailable: boolean }) {
   const [loginId, setLoginId] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState("");
@@ -40,24 +41,29 @@ export function LoginScreen({ invitationId, unavailable }: { invitationId?: stri
   const [formError, setFormError] = useState("");
   async function submit(event: FormEvent) {
     event.preventDefault(); setError(""); setFormError("");
-    const normalizedLoginId = loginId.trim().toUpperCase();
-    const loginIdError = !normalizedLoginId ? "Enter your Admin ID." : !/^EL-[A-F0-9]{12}$/.test(normalizedLoginId) ? "Enter a valid Admin ID." : null;
     const passwordError = validateLoginPassword(password);
+    const normalizedLoginId = loginId.trim().toUpperCase();
+    const loginIdError = invitationId ? validateEmail(inviteEmail) : (!normalizedLoginId ? "Enter your Admin ID." : !/^EL-[A-F0-9]{12}$/.test(normalizedLoginId) ? "Enter a valid Admin ID." : null);
     if (loginIdError || passwordError) { setFormError(loginIdError ?? passwordError ?? "Check the form and try again."); return; }
     if (unavailable) return;
     setBusy(true);
     try {
-      const { data, error: loginError } = await getSupabaseClient().functions.invoke<{session:{access_token:string;refresh_token:string}}>("admin-id-auth", { body: { loginId: normalizedLoginId, password } });
-      if (loginError || !data?.session?.access_token || !data.session.refresh_token) {
-        setError("We couldn’t sign you in with those details. Check your Admin ID and password, then try again.");
+      if (invitationId) {
+        const { error: inviteLoginError } = await getSupabaseClient().auth.signInWithPassword({ email: inviteEmail.trim().toLowerCase(), password });
+        if (inviteLoginError) setError("We couldn’t verify that invited account. Check the invited email and password, then try again.");
       } else {
-        const { error: sessionError } = await getSupabaseClient().auth.setSession(data.session);
-        if (sessionError) setError("Sign-in could not be completed. Please try again.");
+        const { data, error: loginError } = await getSupabaseClient().functions.invoke<{session:{access_token:string;refresh_token:string}}>("admin-id-auth", { body: { loginId: normalizedLoginId, password } });
+        if (loginError || !data?.session?.access_token || !data.session.refresh_token) {
+          setError("We couldn’t sign you in with those details. Check your Admin ID and password, then try again.");
+        } else {
+          const { error: sessionError } = await getSupabaseClient().auth.setSession(data.session);
+          if (sessionError) setError("Sign-in could not be completed. Please try again.");
+        }
       }
     } catch { setError("Sign-in is temporarily unavailable. Please try again later."); }
     finally { setBusy(false); }
   }
-  return <AuthCard><div className="auth-form-wrap"><div className="auth-mark"><KeyRound size={20}/></div><p className="auth-kicker">WELCOME BACK</p><h2>Sign in to your workspace</h2><p className="auth-subtitle">Sign in using the Admin ID issued by your institution.</p>{invitationId && <AuthNotice>Your invitation will be ready after you sign in to the invited email address.</AuthNotice>}{unavailable && <AuthNotice>Preview only: authentication is not configured. Add the public Supabase URL and anon key in a local environment file to enable sign-in.</AuthNotice>}<form onSubmit={submit} noValidate><label className="auth-label" htmlFor="login-id">Admin ID</label><div className="auth-input-wrap"><KeyRound size={17}/><input id="login-id" type="text" autoComplete="username" value={loginId} onChange={e=>setLoginId(e.target.value.toUpperCase())} placeholder="EL-XXXXXXXXXXXX" maxLength={15} disabled={unavailable}/></div><label className="auth-label" htmlFor="login-password">Password</label><div className="auth-input-wrap"><LockKeyhole size={17}/><input id="login-password" type={visible?"text":"password"} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password" disabled={unavailable}/><button className="password-toggle" type="button" aria-label={visible?"Hide password":"Show password"} onClick={()=>setVisible(v=>!v)} disabled={unavailable}>{visible?<EyeOff size={17}/>:<Eye size={17}/>}</button></div>{formError && <AuthNotice error>{formError}</AuthNotice>}{error && <AuthNotice error>{error}</AuthNotice>}<div className="auth-form-meta"><span>Secure, institution-managed access</span><a href="/recover" onClick={e=>{e.preventDefault();go("/recover")}}>Forgot password?</a></div><button className="auth-primary" disabled={busy||unavailable}>{busy?<><LoaderCircle className="spin" size={17}/> Signing in…</>:<>Sign in <ArrowRight size={17}/></>}</button></form><p className="auth-footnote">New to the workspace? Access is provided through an invitation from your institution.</p></div></AuthCard>;
+  return <AuthCard><div className="auth-form-wrap"><div className="auth-mark"><KeyRound size={20}/></div><p className="auth-kicker">WELCOME BACK</p><h2>Sign in to your workspace</h2><p className="auth-subtitle">{invitationId ? "Use the invited email once to verify and activate your account. Future sign-ins use your Admin ID." : "Sign in using the Admin ID issued by your institution."}</p>{invitationId && <AuthNotice>Your invitation will be ready after you sign in to the invited email address.</AuthNotice>}{unavailable && <AuthNotice>Preview only: authentication is not configured. Add the public Supabase URL and anon key in a local environment file to enable sign-in.</AuthNotice>}<form onSubmit={submit} noValidate>{invitationId ? <><label className="auth-label" htmlFor="invite-login-email">Invited email address</label><div className="auth-input-wrap"><Mail size={17}/><input id="invite-login-email" type="email" autoComplete="email" value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)} placeholder="name@institution.edu" disabled={unavailable}/></div></> : <><label className="auth-label" htmlFor="login-id">Admin ID</label><div className="auth-input-wrap"><KeyRound size={17}/><input id="login-id" type="text" autoComplete="username" value={loginId} onChange={e=>setLoginId(e.target.value.toUpperCase())} placeholder="EL-XXXXXXXXXXXX" maxLength={15} disabled={unavailable}/></div></>}<label className="auth-label" htmlFor="login-password">Password</label><div className="auth-input-wrap"><LockKeyhole size={17}/><input id="login-password" type={visible?"text":"password"} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password" disabled={unavailable}/><button className="password-toggle" type="button" aria-label={visible?"Hide password":"Show password"} onClick={()=>setVisible(v=>!v)} disabled={unavailable}>{visible?<EyeOff size={17}/>:<Eye size={17}/>}</button></div>{formError && <AuthNotice error>{formError}</AuthNotice>}{error && <AuthNotice error>{error}</AuthNotice>}<div className="auth-form-meta"><span>Secure, institution-managed access</span><a href="/recover" onClick={e=>{e.preventDefault();go("/recover")}}>Forgot password?</a></div><button className="auth-primary" disabled={busy||unavailable}>{busy?<><LoaderCircle className="spin" size={17}/> Signing in…</>:<>Sign in <ArrowRight size={17}/></>}</button></form><p className="auth-footnote">New to the workspace? Access is provided through an invitation from your institution.</p></div></AuthCard>;
 }
 
 export function RecoverScreen({ unavailable }: { unavailable: boolean }) {
