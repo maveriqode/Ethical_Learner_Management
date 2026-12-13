@@ -28,6 +28,12 @@ for (const handler of handlers) {
     if (handler.name === "admin-id-auth") assert.match(source, /ctx\.supabaseAdmin\.auth\.signInWithPassword/, "Admin ID auth must delegate password verification to Supabase Auth");
     if (handler.name === "admin-id-recover") assert.match(source, /ctx\.supabaseAdmin\.auth\.resetPasswordForEmail/, "Admin ID recovery must delegate recovery delivery to Supabase Auth");
     assert.doesNotMatch(source, /return json\([^\n]*email/i, "Admin ID auth must never return the private email");
+  } else if (handler.name === "staging-user-provision") {
+    assert.ok(source.includes('STAGING_PROJECT = "nqautevgnztparltgcup"'), "staging account provisioning must be pinned to the staging project");
+    assert.ok(source.includes('ctx.supabase.rpc("provision_staging_user"'), "role assignment must use caller-context authorization");
+    assert.ok(source.includes("email_confirm: true"), "temporary staging accounts must be confirmed for password login");
+    assert.ok(source.includes("updateUserById"), "temporary password reset must use the server-side Auth admin client");
+    assert.ok(!source.includes("inviteUserByEmail") && !source.includes("signInWithOtp"), "staging provisioning must not depend on email delivery");
   } else {
     assert.match(source, /withSupabase\(\{\s*auth:\s*["']user["']\s*\}/, `${handler.name} must require a verified user JWT`);
     assert.match(source, /ctx\.supabase\.rpc|ctx\.supabase\.from/, `${handler.name} must use the caller-context client for database authorization`);
