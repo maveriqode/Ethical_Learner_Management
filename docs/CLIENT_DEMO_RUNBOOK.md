@@ -10,6 +10,12 @@ This runbook is for the staging environment only. Do not use production accounts
 - Preview access protection is enabled. Confirm the client has the required Vercel access before the meeting.
 - Production database, production deployment and `main` remain outside this runbook.
 
+## Current preview status (2026-12-14)
+
+- The latest READY Vercel preview currently points to an older staging commit (`fb0bd74491935d2ca1801af76d0d074b7c52260b`), not the current accepted staging source. A deployment for the current staging SHA was blocked by Vercel's `api-deployments-free-per-day` HTTP 402 limit (retry window 24 hours).
+- SSO protection is enabled for the preview project. Do not send the old preview as the latest client-demo build. Before the meeting, resolve the Vercel deployment quota, deploy the exact accepted staging SHA, verify READY state and arrange client SSO access.
+- The latest local regression report is green: 480/480 database assertions, 13/13 frontend tests, typecheck, Edge security checks, production build and DB lint. This does not replace browser acceptance with each role.
+
 ## Demo roles
 
 Use separate accounts for each role. Institution staff and learners are provisioned by an Institution Admin with a Login ID and one-time temporary password; there is no invitation or email verification step for these accounts. Each new account must change its temporary password on first login.
