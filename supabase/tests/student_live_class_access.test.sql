@@ -1,10 +1,10 @@
 BEGIN;
-SELECT plan(8);
+SELECT plan(9);
 
-SELECT has_function('public','get_my_live_classes',ARRAY[]::text[],'Student live-class RPC exists');
+SELECT has_function('public','get_my_live_classes',ARRAY['uuid'],'Student live-class RPC exists');
 
 SELECT ok(
-  (SELECT prosecdef FROM pg_catalog.pg_proc WHERE oid='public.get_my_live_classes()'::regprocedure),
+  (SELECT prosecdef FROM pg_catalog.pg_proc WHERE oid='public.get_my_live_classes(uuid)'::regprocedure),
   'Student live-class RPC is SECURITY DEFINER'
 );
 
