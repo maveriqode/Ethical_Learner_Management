@@ -1,4 +1,4 @@
-# Management OS — Phase 1D–1Q implementation status
+# Management OS — Phase 1D–1R implementation status
 
 ## What is present on this feature branch
 
@@ -15,6 +15,9 @@
 ### Additional operational modules
 - Assessments and submissions.
 - Fee invoices and manually recorded receipts in integer minor units (INR default); no card data or online gateway.
+- Phase 1R instalment schedules: 2–24 ordered instalments must sum exactly to the draft invoice total; receipts automatically allocate oldest-first and update per-instalment paid balances.
+- Controlled manual refunds: requests reserve net recorded receipts; a different finance/admin user must approve/reject; requester cannot approve or process; processing requires an evidence reference and is audit logged. Refund evidence is finance/admin-only and no gateway transfer is executed.
+- Student portal displays the learner's own invoice instalment schedule.
 - Live-class scheduling with provider-neutral metadata; no provider integration or meeting provisioning.
 - Certificate drafts with admin-controlled issue/revoke lifecycle; public verification, signed PDF generation and eligibility automation are not complete.
 - Institution announcements and user notification inbox data model.
@@ -53,7 +56,7 @@
 - Guardian self-service onboarding, identity-proof verification integration, legal review of age/lawful-guardian basis and notice/retention policy, purpose-specific delegated access grants and guardian portal. The current staff-managed register is an evidence/consent ledger only; it does not grant access. Self-service application submission and bulk student import are also pending.
 - Bulk assignment management and staff offboarding workflow; secure create/end RPCs and admin UI for assigning mentors and ending active assignments are present.
 - Full attendance roster loading, bulk marking, corrections, locking workflow and audit UI.
-- Fee plans, discounts, instalments, refund approvals, receipt reversal, reconciliation reports and payment gateway integration.
+- Fee plans/discounts, receipt reversal, refund execution/reconciliation reports and payment gateway integration. Instalment schedules and controlled manual refund approval/evidence recording are implemented.
 - Assessment attachments, student resubmission and richer learner-facing course materials; current submissions are text-only and single-attempt.
 - Live-class provider credentials, secure meeting creation and attendance sync.
 - Automated certificate eligibility rules, PDF generation/signing and public verification endpoint; current issue/revoke lifecycle is admin-controlled but manual.
@@ -65,9 +68,9 @@
 
 ## Verification state
 
-The current pgTAP suites declare **76 tenant-foundation + 67 academic/guardian + 74 operations/platform-security = 217 assertions**. GitHub Actions run **#206** passed on commit `4d627b0659b91e6e30b2c1d8397dfc84e30070c6`.
+The current pgTAP suites declare **92 tenant-foundation + 67 academic/guardian + 109 operations/platform-security = 268 assertions**. GitHub Actions run **#226** passed on commit `4ae4ff7fd5747e1c5cbe454c4c3d9ddde6b5e3b5`.
 
-Verified in run #206:
+Verified in run #226:
 - Node 22 dependency install and high-severity npm audit
 - TypeScript typecheck
 - Unit tests
@@ -75,10 +78,10 @@ Verified in run #206:
 - Production build
 - Disposable local Supabase startup and all migrations applied
 - `supabase db lint --schema public,app_private --fail-on warning` — no schema errors
-- `npm run test:security` — 217 pgTAP assertions across all three suites passed
+- `npm run test:security` — 268 pgTAP assertions across all three suites passed
 - Invitation concurrency test — one simultaneous acceptance returned `accepted`, the other `already_used`
 
-The tests include positive and negative guardian workflow coverage: relationship creation starts pending; the creator cannot verify their own relationship; a different in-scope administrator can verify; purpose-specific consent can be recorded and withdrawn; an adult-with-lawful-guardian basis is rejected for an ordinary parent relationship; relationship revocation withdraws active consents; and a mentor cannot create guardian records. Institution-level branch choice access is also covered.
+The tests include finance workflow coverage: exact-sum installment schedules, FIFO receipt allocation across instalments, invoice paid-state synchronization, requester/approver/processor separation, evidence-required manual refund recording, over-refund rejection and rollback of invalid schedules. They also include positive and negative guardian workflow coverage: relationship creation starts pending; the creator cannot verify their own relationship; a different in-scope administrator can verify; purpose-specific consent can be recorded and withdrawn; an adult-with-lawful-guardian basis is rejected for an ordinary parent relationship; relationship revocation withdraws active consents; and a mentor cannot create guardian records. Institution-level branch choice access is also covered.
 
 These results validate the feature-branch code and migrations in a disposable local Supabase stack only. They do not establish production readiness. Browser/mobile end-to-end tests, accessibility review, load testing, penetration testing, independent security review, DPDP/legal review and operational restore/retention proof remain outstanding. The migration set must not be applied to hosted Supabase until independent review and explicit release approval.
 
