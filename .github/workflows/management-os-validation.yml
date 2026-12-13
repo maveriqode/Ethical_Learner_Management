@@ -22,7 +22,7 @@ jobs:
           node-version: 22
           cache: npm
       - name: Refresh dependency lockfile for patched Vitest
-        run: rm -f package-lock.json && npm install --package-lock-only --ignore-scripts --no-audit
+        run: rm -f package-lock.json && npx --yes npm@11.21.2 install --package-lock-only --ignore-scripts --no-audit
       - run: npm ci
       - name: Report dependency security advisories
         run: |
@@ -50,6 +50,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Regenerate dependency lockfile with patched npm
+        run: rm -f package-lock.json && npx --yes npm@11.21.2 install --package-lock-only --ignore-scripts --no-audit
       - run: npm ci
       - name: Start disposable local Supabase
         run: npx supabase start
