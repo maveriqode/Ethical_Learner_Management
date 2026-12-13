@@ -70,3 +70,15 @@ enabled = true
 verify_jwt = true
 import_map = "./functions/admin-id-recover/deno.json"
 entrypoint = "./functions/admin-id-recover/index.ts"
+
+[functions.admin-activation]
+enabled = true
+verify_jwt = true
+import_map = "./functions/admin-activation/deno.json"
+entrypoint = "./functions/admin-activation/index.ts"
+
+[functions.admin-activation-otp]
+enabled = true
+verify_jwt = false
+import_map = "./functions/admin-activation-otp/deno.json"
+entrypoint = "./functions/admin-activation-otp/index.ts"
