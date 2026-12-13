@@ -31,7 +31,7 @@ for (const handler of handlers) {
   } else if (handler.name === "staging-user-provision") {
     assert.ok(source.includes('STAGING_PROJECT = "nqautevgnztparltgcup"'), "staging account provisioning must be pinned to the staging project");
     assert.ok(source.includes('ctx.supabase.rpc("authorize_staging_user_creation"'), "Auth user creation must be authorized before the privileged Auth API call");
-    assert.ok(source.includes('ctx.supabase.rpc("authorize_staging_user_creation"'), "Auth user creation must be authorized before the privileged Auth API call");
+    assert.ok(source.includes('body.role === "admin"'), "direct credential provisioning must not bypass platform Institution Admin onboarding");
     assert.ok(source.includes('ctx.supabaseAdmin.rpc("create_pending_staging_user"'), "new accounts must be staged without active roles until first-login password change");
     assert.ok(source.includes("email_confirm: true"), "staging account email confirmation must not block direct credential sign-in");
     assert.ok(source.includes("must_change_password: true"), "new accounts must carry a trusted first-login password-change flag");
@@ -54,4 +54,4 @@ for (const relative of frontendFiles.filter((name) => typeof name === "string" &
   const source = await readFile(resolve(root, "src", relative), "utf8");
   assert.doesNotMatch(source, /SUPABASE_SERVICE_ROLE|sb_secret_[A-Za-z0-9_-]+|service_role[_-]?key/i, `privileged credential reference found in ${relative}`);
 }
-console.log(`PASS: ${handlers.length - 4} protected Edge handlers require user JWT; Admin ID auth/recovery and code-gated OTP endpoints use scoped server-side checks. Frontend contains no privileged key reference.`);
+console.log(`PASS: ${handlers.length - 3} protected Edge handlers require user JWT; Admin ID auth/recovery and code-gated OTP endpoints use scoped server-side checks. Frontend contains no privileged key reference.`);
