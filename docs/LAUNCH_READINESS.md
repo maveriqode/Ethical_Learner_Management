@@ -122,3 +122,6 @@ Record tester, date, account/role, institution, branch, expected result, actual 
 ## Release decision
 
 Production promotion requires all applicable gates above to be evidenced, customer scope and exclusions to be accepted in writing, and explicit owner approval. Until then, keep work on `staging/client-demo` and use synthetic/test data only.
+
+
+See [`CLIENT_DEMO_RUNBOOK.md`](./CLIENT_DEMO_RUNBOOK.md) for the staging client demonstration sequence and integration boundaries.
