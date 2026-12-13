@@ -94,6 +94,7 @@ export default function GuardianConsent({user,access,onBack}:Props){
     finally{setSaving(false);}
   }
   async function revokeRelationship(id:string){
+    if(!window.confirm("Revoke this guardian relationship and withdraw its active consent records?"))return;
     setSaving(true);setError("");setNotice("");
     try{
       const {error:rpcError}=await getSupabaseClient().rpc("revoke_guardian_relationship",{p_relationship_id:id});
