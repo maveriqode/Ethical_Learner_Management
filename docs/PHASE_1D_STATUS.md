@@ -45,7 +45,7 @@
 ## Still not complete
 
 - Parent/guardian onboarding and consent workflow, self-service application submission and bulk student import; the current student path is admin-invitation plus approved application conversion.
-- Mentor assignment end/revoke UI, bulk assignment management and staff offboarding workflow; secure create/end RPCs and assignment creation UI are present.
+- Bulk assignment management and staff offboarding workflow; secure create/end RPCs and admin UI for assigning mentors and ending active assignments are present.
 - Full attendance roster loading, bulk marking, corrections, locking workflow and audit UI.
 - Fee plans, discounts, instalments, refund approvals, receipt reversal, reconciliation reports and payment gateway integration.
 - Assessment attachments, student resubmission and richer learner-facing course materials; current submissions are text-only and single-attempt.
@@ -61,7 +61,7 @@
 
 The current pgTAP suites declare 62 tenant-foundation assertions, 39 academic-operation assertions and 60 operations/platform-security assertions (161 total). Assertion counts are statically aligned with their plan declarations; this does not mean the current branch has passed the suites.
 
-The GitHub connector used here can update repository files but cannot run this repository's local Node/Supabase toolchain. A GitHub Actions validation workflow is present. A CI run applied migrations through the branch/enrollment guard migration and passed Supabase schema lint. Its frontend job passed typecheck, unit tests, Edge Function security checks and production build. The database test job exposed an outdated cross-branch enrollment fixture; that fixture has been corrected with an explicit rejection test. Platform super-admin directory RLS and access-context integration tests have also been added. The latest full run is queued; no passing result for the current head is confirmed. Consequently, none of the following are claimed as passing on the current branch:
+The GitHub connector used here can update repository files but cannot run this repository's local Node/Supabase toolchain. A GitHub Actions validation workflow is present and now targets Node 22, with both pull-request and feature-branch push triggers. The last fully inspected CI run was for an older PR snapshot and failed before tests could complete: TypeScript reported an unused local and a missing enquiry-status import; database lint reported an unused PL/pgSQL variable. The current branch source includes the missing import and no longer declares that unused SQL variable. The branch also includes the corrected cross-branch enrollment fixture, platform super-admin directory RLS and access-context integration checks. A fresh successful run for the current branch head has not been confirmed, so none of the current-head checks are claimed as passing. Consequently, none of the following are claimed as passing on the current branch:
 - `npm ci`
 - `npm run typecheck`
 - `npm test`
