@@ -46,7 +46,7 @@ describe("authentication screens", () => {
     render(<RecoverScreen unavailable={false}/>);
     fireEvent.change(screen.getByLabelText("Admin ID"), { target: { value: "EL-ABCDEF123456" } });
     fireEvent.click(screen.getByRole("button", { name: /send recovery link/i }));
-    expect((await screen.findByRole("status")).textContent).toContain("If the account is eligible");
+    expect((await screen.findByRole("status")).textContent).toContain("contact your institution administrator");
     expect(auth.invoke).toHaveBeenCalledWith("admin-id-recover", { body: { loginId: "EL-ABCDEF123456" } });
   });
 
