@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, GraduationCap, KeyRound, LoaderCircle, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import type { Session, User } from "@supabase/supabase-js";
-import { acceptStaffInvitation, getAccessContext, getStaffInvitationStatus, type AccessContext } from "./lib/tenant-security";
+import { getAccessContext, type AccessContext } from "./lib/tenant-security";
 import { getSupabaseClient, isSupabaseConfigured } from "./lib/supabase";
 import { validateEmail, validateLoginPassword, validatePasswordConfirmation } from "./lib/auth-validation";
 
@@ -12,7 +12,7 @@ function currentPage(): Page {
   const path = window.location.pathname;
   if (path === "/recover") return "recover";
   if (path === "/reset-password") return "reset-password";
-  if (path === "/accept-invitation") return "accept-invitation";
+  if (path === "/accept-invitation") { window.history.replaceState({}, "", "/login"); return "login"; }
   if (path === "/activate-admin") return "activate-admin";
   if (path === "/access") return "access";
   if (path === "/bootstrap") return "bootstrap";
@@ -104,15 +104,8 @@ function FirstLoginPasswordScreen() {
   return <AuthCard><div className="auth-form-wrap"><div className="auth-mark"><LockKeyhole size={20}/></div><p className="auth-kicker">SECURE YOUR ACCOUNT</p><h2>Change your temporary password</h2><p className="auth-subtitle">Your administrator created this account with a temporary password. Choose your own password now. Workspace access stays locked until this step is complete.</p><AuthNotice>This is required before your first access to the institution workspace.</AuthNotice><form onSubmit={submit} noValidate><label className="auth-label" htmlFor="first-login-password">New password</label><div className="auth-input-wrap"><LockKeyhole size={17}/><input id="first-login-password" type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)}/></div><label className="auth-label" htmlFor="first-login-confirm">Confirm new password</label><div className="auth-input-wrap"><LockKeyhole size={17}/><input id="first-login-confirm" type="password" autoComplete="new-password" value={confirmation} onChange={e=>setConfirmation(e.target.value)}/></div>{error&&<AuthNotice error>{error}</AuthNotice>}<button className="auth-primary" disabled={busy}>{busy?<><LoaderCircle className="spin" size={17}/> Securing account…</>:<>Save password and continue <ArrowRight size={17}/></>}</button></form><p className="auth-footnote">After saving, sign in again with your Login ID and new password.</p></div></AuthCard>;
 }
 
-function InvitationScreen({ user, refreshAccess, needsPasswordSetup }: { user: User; refreshAccess: () => Promise<void>; needsPasswordSetup: boolean }) {
-  const invitationId = new URLSearchParams(window.location.search).get("invitation") ?? "";
-  const [context,setContext]=useState<{status:string;expiresAt:string;institutionName:string;role:string;scope:string;branchName:string|null}|null>(null);
-  const [error,setError]=useState("");const [busy,setBusy]=useState(false);const [accepted,setAccepted]=useState(false);
-  const [newPassword,setNewPassword]=useState("");const [confirmPassword,setConfirmPassword]=useState("");const [passwordReady,setPasswordReady]=useState(!needsPasswordSetup);
-  useEffect(()=>{let live=true;if(!/^[0-9a-f-]{36}$/i.test(invitationId)){setError("This invitation link is missing or invalid.");return;}getStaffInvitationStatus(invitationId).then(({data,error:resultError})=>{if(!live)return;if(resultError||!data)setError("This invitation is unavailable for the signed-in account. Check the email address or ask your administrator for help.");else{setContext(data);setAccepted(data.status==="accepted");}}).catch(()=>live&&setError("Invitation details could not be verified."));return()=>{live=false;}},[invitationId]);
-  async function accept(){setBusy(true);setError("");try{const {data,error:acceptError}=await acceptStaffInvitation(invitationId);if(acceptError||!data){setError("The invitation could not be accepted. It may have expired, been revoked, or already been used.");return;}if(data.status==="accepted"||data.status==="already_used"){setAccepted(true);await refreshAccess();}else{setError(data.status==="expired"?"This invitation has expired. Ask your administrator to send a new one.":data.status==="revoked"?"This invitation has been revoked.":data.status==="already_member"?"You already have access to this institution. Ask an administrator to review your access.":"This invitation could not be matched to the signed-in account.");}}catch{setError("Invitation acceptance is temporarily unavailable.");}finally{setBusy(false);}}
-  async function setInvitedPassword(e:FormEvent){e.preventDefault();setError("");const validation=validatePasswordConfirmation(newPassword,confirmPassword);if(validation){setError(validation);return;}setBusy(true);try{const {error:passwordError}=await getSupabaseClient().auth.updateUser({password:newPassword});if(passwordError)throw passwordError;setPasswordReady(true);}catch{setError("The password could not be saved. Please try again.");}finally{setBusy(false);}}
-  return <AuthCard><div className="auth-form-wrap"><div className="auth-mark"><ShieldCheck size={20}/></div><p className="auth-kicker">INSTITUTION INVITATION</p><h2>{accepted?"Your access is ready":"Review your invitation"}</h2><p className="auth-subtitle">Signed in as <strong>{user.email}</strong></p>{error&&<AuthNotice error>{error}</AuthNotice>}{context&&<div className="invite-context"><div><small>INSTITUTION</small><strong>{context.institutionName}</strong></div><div><small>ASSIGNED ACCESS</small><strong>{context.role.replaceAll("_"," ")}{context.scope==="branch"&&context.branchName?` · ${context.branchName}`:""}</strong></div><div><small>INVITATION STATUS</small><strong>{accepted?"Accepted":context.status.replaceAll("_"," ")}</strong></div><p>Access is applied by the institution’s authorization system after you accept. This page cannot change your role.</p></div>}{context?.status==="expired"&&<AuthNotice error>This invitation has expired. Ask your administrator to send a new one.</AuthNotice>}{context?.status==="revoked"&&<AuthNotice error>This invitation has been revoked.</AuthNotice>}{context?.status==="delivery_failed"&&<AuthNotice error>The invitation delivery did not complete. Contact your institution administrator.</AuthNotice>}{needsPasswordSetup&&!passwordReady&&!accepted?<form onSubmit={setInvitedPassword}><p className="auth-footnote">Create a password for this new account before accepting your institution access.</p><label className="auth-label" htmlFor="invite-new-password">Create password</label><div className="auth-input-wrap"><LockKeyhole size={17}/><input id="invite-new-password" type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)}/></div><label className="auth-label" htmlFor="invite-confirm-password">Confirm password</label><div className="auth-input-wrap"><LockKeyhole size={17}/><input id="invite-confirm-password" type="password" autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/></div><button className="auth-primary" disabled={busy||!context}>{busy?<><LoaderCircle className="spin" size={17}/> Saving…</>:<>Save password <ArrowRight size={17}/></>}</button></form>:accepted?<button className="auth-primary" onClick={()=>go("/")}>Open workspace <ArrowRight size={17}/></button>:<button className="auth-primary" onClick={accept} disabled={busy||!context||context.status==="revoked"||context.status==="expired"||context.status==="delivery_failed"||context.status==="accepted"}>{busy?<><LoaderCircle className="spin" size={17}/> Verifying…</>:<>Accept invitation <ArrowRight size={17}/></>}</button>}</div></AuthCard>;
+function InvitationScreen() {
+  return <AuthCard><div className="auth-form-wrap"><div className="auth-mark"><ShieldCheck size={20}/></div><p className="auth-kicker">DIRECT ACCOUNT ACCESS</p><h2>Invitation links are disabled</h2><p className="auth-subtitle">Your institution administrator creates accounts directly and shares a Login ID with a temporary password. Open the sign-in page and use those credentials.</p><button className="auth-primary" onClick={()=>go("/login")}>Go to sign in <ArrowRight size={17}/></button></div></AuthCard>;
 }
 
 export function AdminActivationScreen({ unavailable }: { unavailable: boolean }) {
@@ -248,7 +241,6 @@ export function AuthExperience({ children }: { children: (state: AuthRenderState
   const [access,setAccess]=useState<AccessContext|null>(null);
   // The trusted invite sender adds setup=1 to the Auth redirect for a newly
   // created identity. This flag controls UX only; the database does not trust it.
-  const [needsPasswordSetup]=useState(()=>new URLSearchParams(window.location.search).get("setup")==="1"||new URLSearchParams(window.location.hash.slice(1)).get("type")==="invite");
   const [accessReady,setAccessReady]=useState(false);
   const refreshAccess=useCallback(async()=>{try{const {data,error}=await getAccessContext();if(error)throw error;setAccess(data??null);}catch{setAccess(null);}finally{setAccessReady(true);}},[]);
   const logout=useCallback(async()=>{if(isSupabaseConfigured)await getSupabaseClient().auth.signOut();setSession(null);setAccess(null);setPage("login");go("/login");},[]);
@@ -261,7 +253,7 @@ export function AuthExperience({ children }: { children: (state: AuthRenderState
   if(page==="reset-password")return <ResetPasswordScreen unavailable={!isSupabaseConfigured} hasSession={Boolean(session)}/>;
   if(page==="accept-invitation"){
     if(!session)return <LoginScreen invitationId={new URLSearchParams(window.location.search).get("invitation")??undefined} unavailable={!isSupabaseConfigured}/>;
-    return <InvitationScreen user={session.user} refreshAccess={refreshAccess} needsPasswordSetup={needsPasswordSetup}/>;
+    return <InvitationScreen/>;
   }
   if(!session)return <LoginScreen unavailable={!isSupabaseConfigured}/>;
   if(session.user.app_metadata?.must_change_password===true) return <FirstLoginPasswordScreen/>;
