@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(39);
+SELECT plan(40);
 
 SELECT has_table('public','fee_invoices');
 SELECT has_table('public','fee_receipts');
@@ -46,6 +46,8 @@ SELECT ok((SELECT count(*)=1 FROM pg_trigger WHERE tgname='fee_receipts_audit' A
 
 SELECT ok(has_function_privilege('authenticated','public.assign_mentor_to_batch(uuid,uuid,timestamp with time zone,timestamp with time zone)','EXECUTE'),'authenticated may invoke guarded mentor assignment RPC');
 SELECT ok(has_function_privilege('authenticated','public.end_mentor_batch_assignment(uuid)','EXECUTE'),'authenticated may invoke guarded mentor assignment end RPC');
+
+SELECT ok((SELECT count(*)=1 FROM pg_policies WHERE schemaname='public' AND tablename='assessment_submissions' AND policyname='assessment_submissions_scoped_read' AND qual LIKE '%actor_can_access_batch%'),'mentor submission reads are batch-assignment scoped');
 
 SELECT * FROM finish();
 ROLLBACK;
