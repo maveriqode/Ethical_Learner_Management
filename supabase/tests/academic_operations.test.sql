@@ -1,15 +1,15 @@
 BEGIN;
 SELECT plan(39);
 
-SELECT has_table('public','admission_enquiries');
-SELECT has_table('public','admission_applications');
-SELECT has_table('public','courses');
-SELECT has_table('public','mentor_profiles');
-SELECT has_table('public','batch_schedules');
-SELECT has_table('public','attendance_sessions');
-SELECT has_table('public','attendance_records');
-SELECT has_table('public','learner_contacts');
-SELECT has_table('public','private_document_metadata');
+SELECT has_table('public','admission_enquiries','admission_enquiries table exists');
+SELECT has_table('public','admission_applications','admission_applications table exists');
+SELECT has_table('public','courses','courses table exists');
+SELECT has_table('public','mentor_profiles','mentor_profiles table exists');
+SELECT has_table('public','batch_schedules','batch_schedules table exists');
+SELECT has_table('public','attendance_sessions','attendance_sessions table exists');
+SELECT has_table('public','attendance_records','attendance_records table exists');
+SELECT has_table('public','learner_contacts','learner_contacts table exists');
+SELECT has_table('public','private_document_metadata','private_document_metadata table exists');
 
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.admission_enquiries'::regclass),'admission enquiries has RLS');
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.admission_applications'::regclass),'admission applications has RLS');
