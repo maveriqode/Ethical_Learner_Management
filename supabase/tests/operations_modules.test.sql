@@ -1,4 +1,5 @@
 BEGIN;
+RESET ROLE;
 SELECT plan(60);
 
 SELECT has_table('public','fee_invoices','fee_invoices table exists');
