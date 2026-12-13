@@ -37,9 +37,14 @@ export default function AcademicOperations({ module, user, access, onBack }: Pro
   const [attendanceStart,setAttendanceStart]=useState("");
   const [attendanceEnd,setAttendanceEnd]=useState("");
   const [attendanceSessionId,setAttendanceSessionId]=useState("");
-  const [attendanceStudentId,setAttendanceStudentId]=useState("");
-  const [attendanceStatus,setAttendanceStatus]=useState<"present"|"absent"|"late"|"excused">("present");
-  const [attendanceNote,setAttendanceNote]=useState("");
+  const [attendanceRoster,setAttendanceRoster]=useState<Array<{student_profile_id:string;display_name:string;status:"unmarked"|"present"|"absent"|"late"|"excused";note:string}>>([]);
+  const [attendanceRecords,setAttendanceRecords]=useState<Array<{id:string;session_id:string;student_profile_id:string;status:string;note:string|null;batch_id:string;session_date:string;display_name:string}>>([]);
+  const [correctionRequests,setCorrectionRequests]=useState<Array<{id:string;attendance_record_id:string;student_profile_id:string;previous_status:string;requested_status:string;reason_code:string;status:string;requested_by:string;decision_reason_code:string|null}>>([]);
+  const [showCorrectionForm,setShowCorrectionForm]=useState(false);
+  const [correctionRecordId,setCorrectionRecordId]=useState("");
+  const [correctionStatus,setCorrectionStatus]=useState<"present"|"absent"|"late"|"excused">("present");
+  const [correctionNote,setCorrectionNote]=useState("");
+  const [correctionReason,setCorrectionReason]=useState("data_entry_error");
   const [attendance, setAttendance] = useState<Array<{id:string;session_date:string;starts_at:string;ends_at:string;status:string;batch_id:string}>>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -86,8 +91,21 @@ export default function AcademicOperations({ module, user, access, onBack }: Pro
         if(mentorResult.error) throw mentorResult.error;if(assignmentResult.error) throw assignmentResult.error;
         setMentors(mentorResult.data??[]);setMentorAssignments(assignmentResult.data??[]);
       } else if (module === "Attendance") {
-        const {data,error:queryError}=await db.from("attendance_sessions").select("id,session_date,starts_at,ends_at,status,batch_id").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).order("session_date",{ascending:false}).limit(100);
-        if(queryError) throw queryError; setAttendance(data??[]);
+        const [sessionRows,recordRows,correctionRows,batchRows]=await Promise.all([
+          db.from("attendance_sessions").select("id,session_date,starts_at,ends_at,status,batch_id").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).order("session_date",{ascending:false}).limit(100),
+          db.from("attendance_records").select("id,session_id,student_profile_id,status,note,batch_id").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).limit(500),
+          db.from("attendance_correction_requests").select("id,attendance_record_id,student_profile_id,previous_status,requested_status,reason_code,status,requested_by,decision_reason_code").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).order("requested_at",{ascending:false}).limit(100),
+          db.from("batches").select("id,code,display_name,status").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).eq("status","active").order("display_name")
+        ]);
+        if(sessionRows.error)throw sessionRows.error;if(recordRows.error)throw recordRows.error;if(correctionRows.error)throw correctionRows.error;if(batchRows.error)throw batchRows.error;
+        const ids=[...new Set((recordRows.data??[]).map(x=>x.student_profile_id))];
+        const profileRows=ids.length?await db.from("student_profiles").select("id,display_name").in("id",ids):{data:[],error:null};
+        if(profileRows.error)throw profileRows.error;
+        const sessionMap=new Map((sessionRows.data??[]).map(x=>[x.id,x]));
+        const profileMap=new Map((profileRows.data??[]).map(x=>[x.id,x.display_name]));
+        setAttendance(sessionRows.data??[]);setBatches(batchRows.data??[]);
+        setAttendanceRecords((recordRows.data??[]).map(x=>({id:x.id,session_id:x.session_id,student_profile_id:x.student_profile_id,status:x.status,note:x.note,batch_id:x.batch_id,session_date:sessionMap.get(x.session_id)?.session_date??"",display_name:profileMap.get(x.student_profile_id)??x.student_profile_id.slice(0,8)})));
+        setCorrectionRequests(correctionRows.data??[]);
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Academic records could not be loaded. Check your institution access and database migration.");
@@ -128,6 +146,57 @@ export default function AcademicOperations({ module, user, access, onBack }: Pro
   const canManageMentors = canManageCourses;
   const canCreateAttendanceSession = canManageAdmissions;
   const canMarkAttendance = Boolean(scope&&access?.memberships.some(m=>m.institutionId===scope.institutionId&&m.membershipStatus==="active"&&m.roles.some(r=>["admin","admissions","mentor"].includes(r.role)&&r.status==="active")));
+  async function loadAttendanceRoster(sessionId:string){
+    if(!scope||!sessionId){setAttendanceRoster([]);return;}
+    setError("");
+    try{
+      const session=attendance.find(x=>x.id===sessionId);if(!session)throw new Error("Selected attendance session was not found.");
+      const db=getSupabaseClient();
+      const {data:enrollmentRows,error:enrollmentError}=await db.from("enrollments").select("student_profile_id,starts_at,ends_at").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).eq("batch_id",session.batch_id).eq("status","active");
+      if(enrollmentError)throw enrollmentError;
+      const now=Date.now();
+      const ids=[...new Set((enrollmentRows??[]).filter(x=>new Date(x.starts_at).getTime()<=now&&(!x.ends_at||new Date(x.ends_at).getTime()>now)).map(x=>x.student_profile_id))];
+      if(!ids.length){setAttendanceRoster([]);return;}
+      const [profiles,existing]=await Promise.all([
+        db.from("student_profiles").select("id,display_name").in("id",ids).order("display_name"),
+        db.from("attendance_records").select("student_profile_id,status,note").eq("session_id",sessionId)
+      ]);
+      if(profiles.error)throw profiles.error;if(existing.error)throw existing.error;
+      const current=new Map((existing.data??[]).map(x=>[x.student_profile_id,x]));
+      setAttendanceRoster((profiles.data??[]).map(x=>({student_profile_id:x.id,display_name:x.display_name,status:(current.get(x.id)?.status??"unmarked") as "unmarked"|"present"|"absent"|"late"|"excused",note:current.get(x.id)?.note??""})));
+    }catch(cause){setError(cause instanceof Error?cause.message:"Could not load the active batch roster.");}
+  }
+
+  function updateRoster(studentId:string,patch:Partial<{status:"unmarked"|"present"|"absent"|"late"|"excused";note:string}>){
+    setAttendanceRoster(rows=>rows.map(row=>row.student_profile_id===studentId?{...row,...patch}:row));
+  }
+
+  async function requestAttendanceCorrection(e:FormEvent){
+    e.preventDefault();setSaving(true);setError("");setNotice("");
+    try{
+      const {error:rpcError}=await getSupabaseClient().rpc("request_attendance_correction",{
+        p_attendance_record_id:correctionRecordId,p_requested_status:correctionStatus,
+        p_requested_note:correctionNote||null,p_reason_code:correctionReason
+      });
+      if(rpcError)throw rpcError;
+      setNotice("Attendance correction request recorded for independent review.");setShowCorrectionForm(false);setCorrectionRecordId("");setCorrectionNote("");await reload();
+    }catch(cause){setError(cause instanceof Error?cause.message:"Could not request attendance correction.");}
+    finally{setSaving(false);}
+  }
+
+  async function reviewAttendanceCorrection(id:string,approve:boolean){
+    setSaving(true);setError("");setNotice("");
+    try{
+      const {error:rpcError}=await getSupabaseClient().rpc("review_attendance_correction",{
+        p_correction_request_id:id,p_approve:approve,
+        p_decision_reason_code:approve?"approved_after_review":"rejected_after_review"
+      });
+      if(rpcError)throw rpcError;
+      setNotice(approve?"Attendance correction approved and audited.":"Attendance correction rejected and audited.");await reload();
+    }catch(cause){setError(cause instanceof Error?cause.message:"Attendance correction review failed.");}
+    finally{setSaving(false);}
+  }
+
   async function submitAttendance(e:FormEvent){
     e.preventDefault();if(!scope)return;setSaving(true);setError("");setNotice("");
     try{
@@ -143,13 +212,11 @@ export default function AcademicOperations({ module, user, access, onBack }: Pro
       }else{
         const selected=attendance.find(x=>x.id===attendanceSessionId);
         if(!selected)throw new Error("Select an attendance session.");
-        const {error:insertError}=await db.from("attendance_records").insert({
-          institution_id:scope.institutionId,branch_id:scope.branchId,batch_id:selected.batch_id,
-          session_id:selected.id,student_profile_id:attendanceStudentId,status:attendanceStatus,
-          note:attendanceNote||null,marked_by:user.id
-        });
-        if(insertError)throw insertError;
-        setNotice("Attendance record saved.");setAttendanceStudentId("");setAttendanceNote("");
+        const records=attendanceRoster.filter(row=>row.status!=="unmarked").map(row=>({student_profile_id:row.student_profile_id,status:row.status,note:row.note||null}));
+        if(!records.length)throw new Error("Mark at least one learner before saving the roster.");
+        const {error:rpcError}=await db.rpc("bulk_mark_attendance",{p_session_id:selected.id,p_records:records});
+        if(rpcError)throw rpcError;
+        setNotice(records.length+" attendance records saved through the batch-scoped workflow.");setAttendanceRoster([]);
       }
       setShowAttendanceForm(false);await reload();
     }catch(cause){setError(cause instanceof Error?cause.message:"Attendance action failed.");}
