@@ -297,7 +297,6 @@ export default function AcademicOperations({ module, user, access, onBack }: Pro
     setSaving(true);setError("");setNotice("");
     try{
       const patch:Record<string,string>={status};
-      if(status==="approved"||status==="rejected"){patch.reviewed_by=user.id;patch.reviewed_at=new Date().toISOString();}
       const {error:queryError}=await getSupabaseClient().from("admission_applications").update(patch).eq("id",id);
       if(queryError)throw queryError;setNotice("Application status updated.");await reload();
     }catch(cause){setError(cause instanceof Error?cause.message:"Application review failed. Final decisions require an independent reviewer.");}
