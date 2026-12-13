@@ -29,46 +29,32 @@ enable_signup = false
 site_url = "http://localhost:5173"
 additional_redirect_urls = ["http://localhost:5173"]
 
+[functions.super-admin-bootstrap]
+enabled = true
+verify_jwt = true
+import_map = "./functions/super-admin-bootstrap/deno.json"
+entrypoint = "./functions/super-admin-bootstrap/index.ts"
+
 [functions.provision-invitation]
 enabled = true
 verify_jwt = true
 import_map = "./functions/provision-invitation/deno.json"
-# Uncomment to specify a custom file path to the entrypoint.
-# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
 entrypoint = "./functions/provision-invitation/index.ts"
-# Specifies static files to be bundled with the function. Supports glob patterns.
-# For example, if you want to serve static HTML pages in your function:
-# static_files = [ "./functions/provision-invitation/*.html" ]
 
 [functions.accept-invitation]
 enabled = true
 verify_jwt = true
 import_map = "./functions/accept-invitation/deno.json"
-# Uncomment to specify a custom file path to the entrypoint.
-# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
 entrypoint = "./functions/accept-invitation/index.ts"
-# Specifies static files to be bundled with the function. Supports glob patterns.
-# For example, if you want to serve static HTML pages in your function:
-# static_files = [ "./functions/accept-invitation/*.html" ]
 
 [functions.access-context]
 enabled = true
 verify_jwt = true
 import_map = "./functions/access-context/deno.json"
-# Uncomment to specify a custom file path to the entrypoint.
-# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
 entrypoint = "./functions/access-context/index.ts"
-# Specifies static files to be bundled with the function. Supports glob patterns.
-# For example, if you want to serve static HTML pages in your function:
-# static_files = [ "./functions/access-context/*.html" ]
 
 [functions.access-change]
 enabled = true
 verify_jwt = true
 import_map = "./functions/access-change/deno.json"
-# Uncomment to specify a custom file path to the entrypoint.
-# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
 entrypoint = "./functions/access-change/index.ts"
-# Specifies static files to be bundled with the function. Supports glob patterns.
-# For example, if you want to serve static HTML pages in your function:
-# static_files = [ "./functions/access-change/*.html" ]
