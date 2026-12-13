@@ -1,4 +1,4 @@
-# Management OS — Phase 1D–1K implementation status
+# Management OS — Phase 1D–1P implementation status
 
 ## What is present on this feature branch
 
@@ -34,11 +34,11 @@
 - Role-specific student and mentor portals; student portal shows own enrolments, attendance, submissions, invoices, certificates and notifications; mentor portal shows assigned batches and scoped academic activity.
 - Student text-only assessment submission for published assessments in an enrolled batch; one submission per assessment.
 - Mentor/admin batch-scoped grading RPC and mentor gradebook feedback UI; marks are bounded by assessment total and audited.
-- Mentor/admin batch-scoped grading RPC and mentor gradebook feedback UI; grades are audited and bounded by assessment total marks.
 - Admin-only certificate issue/revoke RPCs with audit events; announcement publishing creates idempotent in-app notifications for active branch members.
 - Independent admission application approval/rejection guard; creator cannot approve/reject their own application.
 - Branch-scoped student invitations; after verified acceptance, an approved application can be converted into a student profile and batch enrollment through an audited server-side RPC that verifies the accepted branch-scoped student invitation.
 - Database-level branch/enrollment integrity guards now bind attendance, assessment submissions, fee invoices and certificates to the learner's actual branch and enrollment; assessment and attendance timestamps are server-authoritative.
+- Read-only platform super-admin institution and branch directory; platform role is checked by a dedicated security-definer helper and RLS policies.
 - Attendance session creation, learner marking and admin/admissions session locking UI; locked sessions reject record writes.
 - Finance manual receipt entry with invoice-row locking, currency/balance validation, automatic invoice status sync and audit event.
 
@@ -53,15 +53,15 @@
 - Automated certificate eligibility rules, PDF generation/signing and public verification endpoint; current issue/revoke lifecycle is admin-controlled but manual.
 - Email/SMS/push delivery provider integration, templates, preferences and delivery logs; current announcement delivery is in-app only.
 - Full dashboard analytics, exports, filters and scheduled reports.
-- Platform super-admin console, institution provisioning and complete settings.
+- Read-only platform super-admin institution/branch directory with platform-role RLS; institution provisioning, suspension controls and complete settings remain pending.
 - DPDP/legal review, child/guardian consent flows, retention and deletion workflows.
 - Accessibility, browser/mobile E2E, load and penetration tests.
 
 ## Verification state
 
-The current pgTAP files declare 39 academic-operation assertions and 56 additional operations/security metadata assertions. Assertion counts are statically aligned with their plan declarations; this does not mean the tests have passed.
+The current pgTAP files declare 39 academic-operation assertions and 59 additional operations/security metadata assertions. Assertion counts are statically aligned with their plan declarations; this does not mean the tests have passed.
 
-The GitHub connector used here can update repository files but cannot run this repository's local Node/Supabase toolchain. A GitHub Actions validation workflow is present. The latest run is queued and earlier runs were cancelled before jobs started; no passing CI result is confirmed. Consequently, none of the following are claimed as passing on the current branch:
+The GitHub connector used here can update repository files but cannot run this repository's local Node/Supabase toolchain. A GitHub Actions validation workflow is present. An earlier CI run successfully started local Supabase and applied the migrations through the admission conversion migration, but failed SQL lint on one unused variable; its frontend job also found two TypeScript errors. Those findings have been fixed in the current branch. The latest full run is queued; no passing result for the current head is confirmed. Consequently, none of the following are claimed as passing on the current branch:
 - `npm ci`
 - `npm run typecheck`
 - `npm test`
