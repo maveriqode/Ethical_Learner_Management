@@ -2,16 +2,13 @@ name: Management OS validation
 
 on:
   pull_request:
-  push:
-    branches:
-      - feature/phase-1d-academic-operations
 
 permissions:
   contents: read
 
 concurrency:
-  group: management-os-${{ github.workflow }}-${{ github.event_name }}-${{ github.sha }}
-  cancel-in-progress: false
+  group: management-os-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   frontend:
