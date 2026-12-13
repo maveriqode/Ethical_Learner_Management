@@ -1,0 +1,84 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Activity, AlertCircle, BadgeCheck, BookOpen, CalendarClock, ClipboardList, CreditCard, LoaderCircle, MessageSquare, Plus, RefreshCw, ShieldCheck, Users } from "lucide-react";
+import type { User } from "@supabase/supabase-js";
+import type { AccessContext } from "./lib/tenant-security";
+import { getSupabaseClient } from "./lib/supabase";
+
+type ModuleName = "Assessments" | "Fees & finance" | "Live classes" | "Certificates" | "Communication" | "Reports";
+type Row = Record<string, string | number | null>;
+type Props = { module: ModuleName; user: User; access: AccessContext | null; onBack: () => void };
+const configs: Record<ModuleName,{table:string;title:string;description:string;icon:typeof Activity;columns:Array<[string,string]>}> = {
+  "Assessments":{table:"assessments",title:"Assessments",description:"Create assessments and review learner submissions.",icon:ClipboardList,columns:[["title","Assessment"],["assessment_type","Type"],["total_marks","Total marks"],["status","Status"],["opens_at","Opens"]]},
+  "Fees & finance":{table:"fee_invoices",title:"Fees & finance",description:"Track invoices and manually reconcile receipts. No payment gateway is enabled.",icon:CreditCard,columns:[["invoice_number","Invoice"],["student_profile_id","Learner"],["total_minor","Total (minor units)"],["currency","Currency"],["status","Status"],["due_date","Due date"]]},
+  "Live classes":{table:"live_class_sessions",title:"Live classes",description:"Schedule sessions and store provider join links. Provider integration requires credentials.",icon:CalendarClock,columns:[["title","Class"],["provider","Provider"],["starts_at","Starts"],["ends_at","Ends"],["status","Status"]]},
+  "Certificates":{table:"learner_certificates",title:"Certificates",description:"Prepare, issue and revoke institution certificates.",icon:BadgeCheck,columns:[["certificate_number","Certificate"],["title","Title"],["student_profile_id","Learner"],["status","Status"],["issued_at","Issued"]]},
+  "Communication":{table:"institution_announcements",title:"Communication",description:"Draft and publish institution announcements.",icon:MessageSquare,columns:[["title","Announcement"],["audience","Audience"],["status","Status"],["publish_at","Publish time"],["created_at","Created"]]},
+  "Reports":{table:"",title:"Reports & analytics",description:"Branch-scoped operational record counts based on currently visible rows.",icon:Activity,columns:[]},
+};
+export default function OperationsWorkspace({module,user,access,onBack}:Props){
+  const config=configs[module];
+  const scopes=useMemo(()=>(access?.memberships??[]).filter(m=>m.membershipStatus==="active").flatMap(m=>m.branches.filter(b=>b.status==="active").map(b=>({institutionId:m.institutionId,branchId:b.branchId}))).filter((x,i,a)=>a.findIndex(y=>y.institutionId===x.institutionId&&y.branchId===x.branchId)===i),[access]);
+  const [scopeKey,setScopeKey]=useState("");
+  const scope=scopes.find(s=>s.institutionId+":"+s.branchId===scopeKey)??scopes[0];
+  const [rows,setRows]=useState<Row[]>([]);
+  const [reportCounts,setReportCounts]=useState<Array<[string,number]>>([]);
+  const [loading,setLoading]=useState(false);
+  const [saving,setSaving]=useState(false);
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+  const [showForm,setShowForm]=useState(false);
+  const [fields,setFields]=useState<Record<string,string>>({});
+  const canWrite=Boolean(scope&&access?.memberships.some(m=>m.institutionId===scope.institutionId&&m.membershipStatus==="active"&&m.roles.some(r=>r.status==="active"&&(["admin","finance","admissions","mentor"].includes(r.role)))));
+  const load=useCallback(async()=>{
+    if(!scope)return;
+    setLoading(true);setError("");
+    try{
+      const db=getSupabaseClient();
+      if(module==="Reports"){
+        const targets:[string,string][]=[["Learners","student_profiles"],["Admissions","admission_enquiries"],["Courses","courses"],["Attendance sessions","attendance_sessions"],["Invoices","fee_invoices"],["Assessments","assessments"],["Certificates","learner_certificates"]];
+        const counts=await Promise.all(targets.map(async([label,table])=>{
+          const q=await db.from(table).select("id",{count:"exact",head:true}).eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId);
+          if(q.error)throw q.error;return [label,q.count??0] as [string,number];
+        }));
+        setReportCounts(counts);setRows([]);
+      }else{
+        const q=await db.from(config.table).select("*").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(100);
+        if(q.error)throw q.error;setRows((q.data??[]) as Row[]);
+      }
+    }catch(e){setError(e instanceof Error?e.message:"Could not load this module.");}
+    finally{setLoading(false);}
+  },[scope,module,config.table]);
+  useEffect(()=>{void load();},[load]);
+  const set=(key:string,value:string)=>setFields(old=>({...old,[key]:value}));
+  async function submit(e:FormEvent){
+    e.preventDefault();if(!scope)return;setSaving(true);setError("");setNotice("");
+    try{
+      const db=getSupabaseClient();let payload:Record<string,unknown>={institution_id:scope.institutionId,branch_id:scope.branchId};
+      if(module==="Assessments")payload={...payload,batch_id:fields.batch_id,title:fields.title?.trim(),assessment_type:fields.assessment_type||"assignment",total_marks:Number(fields.total_marks),instructions:fields.instructions||null,created_by:user.id};
+      if(module==="Fees & finance")payload={...payload,student_profile_id:fields.student_profile_id,invoice_number:fields.invoice_number?.trim(),subtotal_minor:Number(fields.subtotal_minor),tax_minor:Number(fields.tax_minor||0),due_date:fields.due_date||null,description:fields.description||null,created_by:user.id};
+      if(module==="Live classes")payload={...payload,batch_id:fields.batch_id,title:fields.title?.trim(),provider:fields.provider||"external",join_url:fields.join_url||null,starts_at:new Date(fields.starts_at).toISOString(),ends_at:new Date(fields.ends_at).toISOString(),created_by:user.id};
+      if(module==="Certificates")payload={...payload,student_profile_id:fields.student_profile_id,certificate_number:fields.certificate_number?.trim(),title:fields.title?.trim()};
+      if(module==="Communication")payload={...payload,title:fields.title?.trim(),body:fields.body?.trim(),audience:fields.audience||"all",status:"draft",created_by:user.id};
+      const q=await db.from(config.table).insert(payload);
+      if(q.error)throw q.error;
+      setNotice("Record created successfully.");setFields({});setShowForm(false);await load();
+    }catch(e){setError(e instanceof Error?e.message:"Could not save the record.");}
+    finally{setSaving(false);}
+  }
+  const Icon=config.icon;
+  const field=(key:string,label:string,type="text",required=true)=><label key={key}>{label}<input type={type} value={fields[key]??""} onChange={e=>set(key,e.target.value)} required={required}/></label>;
+  return <section className="academic-workspace">
+    <div className="academic-heading"><div><p className="eyebrow">INSTITUTION OPERATIONS</p><h1>{config.title}</h1><p>{config.description}</p></div><button className="back-button" onClick={onBack}>‹ Back to overview</button></div>
+    <div className="academic-toolbar"><label>Branch scope<select value={scope?scope.institutionId+":"+scope.branchId:""} onChange={e=>setScopeKey(e.target.value)}>{!scopes.length&&<option value="">No active branch access</option>}{scopes.map(s=><option key={s.branchId} value={s.institutionId+":"+s.branchId}>{s.institutionId.slice(0,8)} · {s.branchId.slice(0,8)}</option>)}</select></label><div className="academic-actions"><button className="academic-secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Refresh</button>{module!=="Reports"&&canWrite&&<button className="academic-primary" onClick={()=>setShowForm(v=>!v)}><Plus size={15}/> Create</button>}</div></div>
+    {error&&<div className="academic-alert academic-error" role="alert"><AlertCircle size={16}/>{error}</div>}{notice&&<div className="academic-alert" role="status">{notice}</div>}
+    {showForm&&<form className="academic-form" onSubmit={submit}><h2>New {config.title.toLowerCase()} record</h2>
+      {module==="Assessments"&&<>{field("batch_id","Batch ID")}{field("title","Assessment title")}{field("total_marks","Total marks","number")}<label>Type<select value={fields.assessment_type??"assignment"} onChange={e=>set("assessment_type",e.target.value)}><option value="assignment">Assignment</option><option value="quiz">Quiz</option><option value="exam">Exam</option><option value="project">Project</option></select></label><label>Instructions<textarea value={fields.instructions??""} onChange={e=>set("instructions",e.target.value)}/></label></>}
+      {module==="Fees & finance"&&<>{field("student_profile_id","Learner profile ID")}{field("invoice_number","Invoice number")}{field("subtotal_minor","Subtotal (paise)","number")}{field("tax_minor","Tax (paise)","number",false)}{field("due_date","Due date","date",false)}{field("description","Description","text",false)}<p className="academic-help">Amounts are stored in minor units (₹1 = 100 paise). This creates an invoice only; payment collection is not connected.</p></>}
+      {module==="Live classes"&&<>{field("batch_id","Batch ID")}{field("title","Class title")}{field("starts_at","Starts at","datetime-local")}{field("ends_at","Ends at","datetime-local")}<label>Provider<select value={fields.provider??"external"} onChange={e=>set("provider",e.target.value)}><option value="external">External</option><option value="zoom">Zoom</option><option value="google_meet">Google Meet</option><option value="teams">Microsoft Teams</option></select></label>{field("join_url","Join URL","url",false)}</>}
+      {module==="Certificates"&&<>{field("student_profile_id","Learner profile ID")}{field("certificate_number","Certificate number")}{field("title","Certificate title")}<p className="academic-help">New certificates are created as drafts. Issuance requires the authorized review workflow.</p></>}
+      {module==="Communication"&&<>{field("title","Announcement title")}<label>Message<textarea required value={fields.body??""} onChange={e=>set("body",e.target.value)}/></label><label>Audience<select value={fields.audience??"all"} onChange={e=>set("audience",e.target.value)}><option value="all">All members</option><option value="students">Students</option><option value="mentors">Mentors</option><option value="staff">Staff</option></select></label></>}
+      <div className="academic-actions"><button type="button" className="academic-secondary" onClick={()=>setShowForm(false)}>Cancel</button><button className="academic-primary" disabled={saving}>{saving?<LoaderCircle className="spin" size={15}/>:<Plus size={15}/>} Save draft</button></div>
+    </form>}
+    {!scope?<div className="academic-empty"><Users size={26}/><h2>No active branch assigned</h2><p>An institution administrator must assign branch access before records can be shown.</p></div>:loading?<div className="academic-empty"><LoaderCircle className="spin" size={24}/> Loading records…</div>:module==="Reports"?<div className="stat-grid">{reportCounts.map(([label,count])=><article className="stat-card" key={label}><div className="stat-top"><span>{label}</span><i className="blue"><Activity size={18}/></i></div><strong className="stat-value">{count}</strong><span className="stat-foot">Visible in selected branch</span></article>)}</div>:<div className="academic-card"><div className="academic-card-head"><div><h2>{config.title} register</h2><p>{rows.length} records shown · latest 100</p></div></div><div className="academic-table-wrap"><table><thead><tr>{config.columns.map(([key,label])=><th key={key}>{label}</th>)}</tr></thead><tbody>{rows.map((row,i)=><tr key={String(row.id??i)}>{config.columns.map(([key])=><td key={key}>{row[key]===null||row[key]===undefined?"—":key.endsWith("_at")?String(row[key]).replace("T"," ").slice(0,16):String(row[key])}</td>)}</tr>)}</tbody></table>{!rows.length&&<p className="academic-no-data">No records available in this branch yet.</p>}</div></div>}
+  </section>;
+}
