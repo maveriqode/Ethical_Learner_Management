@@ -1,5 +1,5 @@
 begin;
-select plan(58);
+select plan(59);
 
 -- Synthetic identities only. These fixtures live in the disposable local DB and roll back.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -64,6 +64,10 @@ insert into public.batches (id,institution_id,branch_id,code,display_name) value
  ('aaaaaaaa-3000-4000-8000-000000000002','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','unassigned','Unassigned');
 insert into public.enrollments (institution_id,branch_id,batch_id,student_profile_id) values
  ('aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-3000-4000-8000-000000000001','aaaaaaaa-2000-4000-8000-000000000003');
+select throws_ok(
+  $insert into public.enrollments(institution_id,branch_id,batch_id,student_profile_id) values ('aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-3000-4000-8000-000000000002','aaaaaaaa-2000-4000-8000-000000000004')$,
+  '23514','student_profile_must_belong_to_enrollment_branch','cross-branch student enrollment is rejected'
+);
 insert into public.mentor_assignments (institution_id,branch_id,batch_id,mentor_user_id) values
  ('aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-3000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
 insert into public.invitations (id,request_id,institution_id,scope_type,target_email,requested_role,requested_by,target_user_id,membership_id,status,sent_at,expires_at) values
