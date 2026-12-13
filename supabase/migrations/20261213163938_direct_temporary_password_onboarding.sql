@@ -4,9 +4,9 @@ CREATE TABLE IF NOT EXISTS app_private.user_login_ids (
   login_id text NOT NULL UNIQUE CHECK (login_id ~ '^EL-[A-F0-9]{12}$'),
   created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE app_private.user_login_ids ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE app_private.user_login_ids FROM PUBLIC, anon, authenticated;
 GRANT USAGE ON SCHEMA app_private TO authenticated;
-GRANT SELECT ON TABLE app_private.user_login_ids TO authenticated;
 
 CREATE OR REPLACE FUNCTION app_private.ensure_user_login_id()
 RETURNS trigger
