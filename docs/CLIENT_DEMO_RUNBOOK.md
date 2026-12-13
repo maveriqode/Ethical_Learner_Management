@@ -42,6 +42,25 @@ Use separate accounts for each role. Institution staff and learners are provisio
 - Staff and learner first login requires a password change before workspace access.
 - User Management and institution-wide Access Management require an Institution Admin with institution-wide scope. Branch-scoped staff only see the branches and workflows assigned to them.
 
+## Final browser acceptance checklist
+
+Complete these checks only after the exact staging commit is deployed and the final local regression suite passes.
+
+- [ ] Super Admin can provision/manage institutions and branches and can view platform audit metadata.
+- [ ] Institution Admin can create staff/learner Login IDs with one-time temporary passwords; first login forces a password change before workspace access.
+- [ ] Institution-wide settings save the display name and valid IANA timezone; branch-scoped admins and non-admin staff cannot change institution settings.
+- [ ] Institution Admin can create courses and batches; course and batch lifecycle controls enforce allowed transitions and write audit events.
+- [ ] A batch with active learner enrollments cannot be cancelled.
+- [ ] Admissions can create an enquiry and submit an application from it; duplicate application creation is prevented.
+- [ ] A different authorized Admissions/Admin account can approve or reject the application; the creator cannot make the final decision.
+- [ ] An approved application can be linked to an already activated learner and active batch; verify the enrollment and audit records.
+- [ ] Mentor can mark attendance only for open sessions in assigned batches and can open HTTPS live-class links.
+- [ ] Student can see only live classes for the exact selected student profile and its active enrolled batches; assessment submission remains within the published window.
+- [ ] Finance can select learners without pasting UUIDs, create rupee-denominated invoices, record receipts, manage installments and process refund approval/evidence with separation of duties.
+- [ ] A branch-scoped account cannot read or write another branch unless it has an explicit role assignment there. This requires at least two staging branches and separate test accounts.
+- [ ] Non-Super Admin accounts cannot read the platform-wide audit explorer; anonymous callers cannot execute privileged RPCs.
+- [ ] Legacy invitation provisioning/acceptance RPCs remain unavailable to API roles.
+
 ## Current integration boundaries
 
 These capabilities are not represented as production-enabled in this build:
