@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Activity, BookOpen, ClipboardCheck, FilePlus2, GraduationCap, LoaderCircle, Plus, RefreshCw, Users } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import type { AccessContext } from "./lib/tenant-security";
-import { createAdmissionEnquiry, createCourse, listAdmissionEnquiries, listAdmissionApplications, listCourses, type AdmissionEnquiry, type AdmissionApplication, type Course } from "./lib/academic-operations";
+import { createAdmissionEnquiry, createCourse, listAdmissionEnquiries, listAdmissionApplications, listCourses, updateAdmissionEnquiryStatus, type AdmissionEnquiry, type AdmissionApplication, type Course } from "./lib/academic-operations";
 import { getSupabaseClient } from "./lib/supabase";
 
 type ModuleName = "Admissions" | "Learners" | "Courses & batches" | "Mentors & staff" | "Attendance";
@@ -167,7 +167,7 @@ export default function AcademicOperations({ module, user, access, onBack }: Pro
     if(!conversionBatchId){setError("Select an active batch before provisioning the learner.");return;}
     setSaving(true);setError("");setNotice("");
     try{
-      const {data,error:rpcError}=await getSupabaseClient().rpc("convert_approved_admission_application",{p_application_id:id,p_batch_id:conversionBatchId});
+      const {error:rpcError}=await getSupabaseClient().rpc("convert_approved_admission_application",{p_application_id:id,p_batch_id:conversionBatchId});
       if(rpcError)throw rpcError;
       setNotice("Student profile and batch enrollment created.");await reload();
     }catch(cause){setError(cause instanceof Error?cause.message:"Conversion requires an approved application and a verified, accepted student invitation.");}
