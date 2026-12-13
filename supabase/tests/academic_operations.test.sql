@@ -1,0 +1,39 @@
+BEGIN;
+SELECT plan(27);
+
+SELECT has_table('public','admission_enquiries');
+SELECT has_table('public','admission_applications');
+SELECT has_table('public','courses');
+SELECT has_table('public','mentor_profiles');
+SELECT has_table('public','batch_schedules');
+SELECT has_table('public','attendance_sessions');
+SELECT has_table('public','attendance_records');
+SELECT has_table('public','learner_contacts');
+SELECT has_table('public','private_document_metadata');
+
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.admission_enquiries'::regclass),'admission enquiries has RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.admission_applications'::regclass),'admission applications has RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.courses'::regclass),'courses has RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.mentor_profiles'::regclass),'mentor profiles has RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.batch_schedules'::regclass),'batch schedules has RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.attendance_sessions'::regclass),'attendance sessions has RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.attendance_records'::regclass),'attendance records has RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.learner_contacts'::regclass),'learner contacts has RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.private_document_metadata'::regclass),'private document metadata has RLS');
+
+SELECT ok((SELECT count(*) > 0 FROM pg_policies WHERE schemaname='public' AND tablename='admission_enquiries'),'admission enquiries has policies');
+SELECT ok((SELECT count(*) > 0 FROM pg_policies WHERE schemaname='public' AND tablename='admission_applications'),'admission applications has policies');
+SELECT ok((SELECT count(*) > 0 FROM pg_policies WHERE schemaname='public' AND tablename='courses'),'courses has policies');
+SELECT ok((SELECT count(*) > 0 FROM pg_policies WHERE schemaname='public' AND tablename='mentor_profiles'),'mentor profiles has policies');
+SELECT ok((SELECT count(*) > 0 FROM pg_policies WHERE schemaname='public' AND tablename='batch_schedules'),'batch schedules has policies');
+SELECT ok((SELECT count(*) > 0 FROM pg_policies WHERE schemaname='public' AND tablename='attendance_sessions'),'attendance sessions has policies');
+SELECT ok((SELECT count(*) > 0 FROM pg_policies WHERE schemaname='public' AND tablename='attendance_records'),'attendance records has policies');
+SELECT ok((SELECT count(*) > 0 FROM pg_policies WHERE schemaname='public' AND tablename='learner_contacts'),'learner contacts has policies');
+SELECT ok((SELECT count(*) > 0 FROM pg_policies WHERE schemaname='public' AND tablename='private_document_metadata'),'private document metadata has policies');
+
+SELECT ok((SELECT count(*)=2 FROM pg_trigger WHERE tgname IN ('admission_enquiries_audit','admission_applications_audit') AND NOT tgisinternal),'admission lifecycle audit triggers are installed');
+SELECT ok((SELECT count(*)=1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='app_private' AND p.proname='actor_can_manage_student'),'learner management helper exists');
+SELECT ok((SELECT count(*)=1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='app_private' AND p.proname='audit_academic_change'),'academic audit trigger function exists');
+
+SELECT * FROM finish();
+ROLLBACK;
