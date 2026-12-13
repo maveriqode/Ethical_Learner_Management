@@ -14,7 +14,7 @@ for (const handler of handlers) {
     // The sign-in endpoint is the sole unauthenticated exception: it must
     // accept only an ID + password, resolve the private alias server-side,
     // and return only the Auth session. Gateway JWT verification stays on.
-    assert.match(config, /\[functions\.admin-id-auth\][\s\S]*?verify_jwt\s*=\s*true/, "Admin ID auth must remain behind gateway JWT verification");
+    assert.match(config, new RegExp(`\\[functions\\.${handler.name}\\][\\s\\S]*?verify_jwt\\s*=\\s*true`), `${handler.name} must remain behind gateway JWT verification`);
     assert.match(source, /withSupabase\(\{\s*auth:\s*["']none["']\s*\}/, "Admin ID auth must not require a pre-existing user session");
     assert.match(source, /ctx\.supabaseAdmin\.rpc\(\s*["']resolve_login_email["']/, "Admin ID auth must resolve aliases only with the server-side client");
     if (handler.name === "admin-id-auth") assert.match(source, /ctx\.supabaseAdmin\.auth\.signInWithPassword/, "Admin ID auth must delegate password verification to Supabase Auth");
@@ -30,4 +30,4 @@ for (const relative of frontendFiles.filter((name) => typeof name === "string" &
   const source = await readFile(resolve(root, "src", relative), "utf8");
   assert.doesNotMatch(source, /SUPABASE_SERVICE_ROLE|sb_secret_[A-Za-z0-9_-]+|service_role[_-]?key/i, `privileged credential reference found in ${relative}`);
 }
-console.log(`PASS: ${handlers.length} Edge handlers require user JWT and database checks; frontend contains no privileged key reference.`);
+console.log(`PASS: ${handlers.length - 2} protected Edge handlers require user JWT; two scoped auth endpoints use gateway JWT verification and private server-side resolution. Frontend contains no privileged key reference.`);
