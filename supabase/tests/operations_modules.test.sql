@@ -1,6 +1,6 @@
 BEGIN;
 RESET ROLE;
-SELECT plan(137);
+SELECT plan(141);
 
 SELECT has_table('public','fee_invoices','fee_invoices table exists');
 SELECT has_table('public','fee_receipts','fee_receipts table exists');
@@ -161,6 +161,10 @@ SELECT ok(position('closed_branch_is_terminal' in pg_get_functiondef('public.set
 SELECT ok(position('platform_super_admin_required' in pg_get_functiondef('public.provision_institution_with_admin(text,text,text,text,text,text)'::regprocedure))>0,'institution provisioning requires platform super-admin');
 SELECT ok(position('institution_not_active' in pg_get_functiondef('public.create_institution_branch(uuid,text,text,text)'::regprocedure))>0,'branches cannot be created under a suspended institution');
 SELECT ok(position('platform_super_admin_required' in pg_get_functiondef('public.set_branch_status(uuid,text,text)'::regprocedure))>0,'branch lifecycle changes require platform super-admin');
+SELECT ok(position('i.status=''active''' in pg_get_functiondef('app_private.actor_has_role(uuid,uuid,public.app_role[])'::regprocedure))>0,'tenant role helper denies suspended institutions');
+SELECT ok(position('b.status=''active''' in pg_get_functiondef('app_private.actor_has_role(uuid,uuid,public.app_role[])'::regprocedure))>0,'tenant role helper denies suspended branches');
+SELECT ok(position('b.status=''active''' in pg_get_functiondef('public.get_current_access_context()'::regprocedure))>0,'access context lists only active branches');
+SELECT ok(position('i.status=''active''' in pg_get_functiondef('public.get_current_access_context()'::regprocedure))>0,'access context omits suspended institutions');
 
 SELECT * FROM finish();
 ROLLBACK;
