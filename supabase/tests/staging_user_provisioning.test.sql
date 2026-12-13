@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(32);
+SELECT plan(34);
 
 SELECT ok(
   has_function_privilege('authenticated','public.authorize_staging_user_creation(uuid,uuid,public.app_role,text)','EXECUTE'),
@@ -177,6 +177,32 @@ SELECT ok(
     'public.authorize_staging_user_creation(uuid,uuid,public.app_role,text)'::regprocedure
   )) > 0,
   'staging account preflight blocks self-provisioning through the target identity'
+);
+
+
+SELECT is(
+  (
+    SELECT count(*)::integer
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='public'
+      AND p.prosecdef
+      AND (p.proconfig IS NULL OR coalesce(p.proconfig[1],'') NOT LIKE 'search_path=pg_catalog%')
+  ),
+  0,
+  'every public SECURITY DEFINER function pins a pg_catalog-first search_path'
+);
+SELECT is(
+  (
+    SELECT count(*)::integer
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='public'
+      AND p.prosecdef
+      AND has_function_privilege('anon',p.oid,'EXECUTE')
+  ),
+  0,
+  'anonymous API role cannot execute any public SECURITY DEFINER function'
 );
 
 SELECT * FROM finish();
