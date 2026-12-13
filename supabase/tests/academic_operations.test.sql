@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(30);
+SELECT plan(31);
 
 SELECT has_table('public','admission_enquiries');
 SELECT has_table('public','admission_applications');
@@ -34,6 +34,8 @@ SELECT ok((SELECT count(*) > 0 FROM pg_policies WHERE schemaname='public' AND ta
 SELECT ok((SELECT count(*)=2 FROM pg_trigger WHERE tgname IN ('admission_enquiries_audit','admission_applications_audit') AND NOT tgisinternal),'admission lifecycle audit triggers are installed');
 SELECT ok((SELECT count(*)=1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='app_private' AND p.proname='actor_can_manage_student'),'learner management helper exists');
 SELECT ok((SELECT count(*)=1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='app_private' AND p.proname='audit_academic_change'),'academic audit trigger function exists');
+
+SELECT ok((SELECT count(*)=1 FROM pg_trigger WHERE tgname='admission_application_review_guard' AND NOT tgisinternal),'admission decisions require independent review trigger');
 
 SELECT * FROM finish();
 ROLLBACK;
