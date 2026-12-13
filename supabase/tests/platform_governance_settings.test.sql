@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(8);
+SELECT plan(9);
 
 SELECT has_function(
   'public',
@@ -58,6 +58,12 @@ SELECT ok(
 SELECT ok(
   NOT has_table_privilege('authenticated', 'public.institutions', 'UPDATE'),
   'Institution settings cannot bypass the audited RPC through direct table updates'
+);
+
+SELECT ok(
+  pg_get_functiondef('public.update_institution_workspace_settings(uuid,text,text)'::regprocedure) ILIKE '%request_id%'
+  AND pg_get_functiondef('public.update_institution_workspace_settings(uuid,text,text)'::regprocedure) ILIKE '%gen_random_uuid%',
+  'Institution settings audit events use a unique request identifier'
 );
 
 SELECT * FROM finish();
