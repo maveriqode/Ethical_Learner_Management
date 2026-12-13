@@ -18,7 +18,7 @@ DECLARE
   v_status text;
 BEGIN
   SELECT s.institution_id,s.branch_id,a.batch_id,a.total_marks,s.status
-  INTO v_institution_id,v_branch_id,v_batch_id,v_total_marks,v_status,v_student_profile_id
+  INTO v_institution_id,v_branch_id,v_batch_id,v_total_marks,v_status
   FROM public.assessment_submissions s
   JOIN public.assessments a ON a.id=s.assessment_id
     AND a.institution_id=s.institution_id AND a.branch_id=s.branch_id
