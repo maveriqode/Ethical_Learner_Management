@@ -1,6 +1,6 @@
 BEGIN;
 RESET ROLE;
-SELECT plan(141);
+SELECT plan(144);
 
 SELECT has_table('public','fee_invoices','fee_invoices table exists');
 SELECT has_table('public','fee_receipts','fee_receipts table exists');
@@ -165,6 +165,13 @@ SELECT ok(position('i.status=''active''' in pg_get_functiondef('app_private.acto
 SELECT ok(position('b.status=''active''' in pg_get_functiondef('app_private.actor_has_role(uuid,uuid,public.app_role[])'::regprocedure))>0,'tenant role helper denies suspended branches');
 SELECT ok(position('b.status=''active''' in pg_get_functiondef('public.get_current_access_context()'::regprocedure))>0,'access context lists only active branches');
 SELECT ok(position('i.status=''active''' in pg_get_functiondef('public.get_current_access_context()'::regprocedure))>0,'access context omits suspended institutions');
+
+
+SELECT ok(NOT has_table_privilege('authenticated','public.fee_receipts','UPDATE'),'manual receipts are append-only for authenticated clients');
+SELECT ok(NOT has_table_privilege('authenticated','public.fee_receipts','DELETE'),'manual receipts cannot be deleted by authenticated clients');
+SELECT ok(position('PERFORM 1 FROM public.fee_invoices' in pg_get_functiondef('public.record_fee_refund(uuid,text)'::regprocedure))>0
+  AND position('FOR UPDATE' in pg_get_functiondef('public.record_fee_refund(uuid,text)'::regprocedure))>0,
+  'manual refund processing serializes against concurrent refund reservations');
 
 SELECT * FROM finish();
 ROLLBACK;
