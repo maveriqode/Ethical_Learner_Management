@@ -1,5 +1,5 @@
 begin;
-select plan(92);
+select plan(106);
 
 -- Synthetic identities only. These fixtures live in the disposable local DB and roll back.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -308,6 +308,54 @@ select throws_ok(
   '23514','installment_amounts_must_equal_invoice_total','installment schedule cannot understate invoice total'
 );
 select is((select count(*)::int from public.fee_invoice_installments where invoice_id='aaaaaaaa-4000-4000-8000-000000000002'),0,'invalid installment schedule leaves no partial rows');
+
+
+reset role;
+insert into public.attendance_sessions(id,institution_id,branch_id,batch_id,session_date,starts_at,ends_at,created_by,status)
+values
+ ('aaaaaaaa-6000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-3000-4000-8000-000000000001','2026-12-13',now()-interval '1 hour',now()+interval '1 hour','10000000-0000-4000-8000-000000000001','open'),
+ ('aaaaaaaa-6000-4000-8000-000000000002','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-3000-4000-8000-000000000002','2026-12-13',now()-interval '1 hour',now()+interval '1 hour','10000000-0000-4000-8000-000000000001','open');
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+set local role authenticated;
+select is(public.bulk_mark_attendance('aaaaaaaa-6000-4000-8000-000000000001','[{"student_profile_id":"aaaaaaaa-2000-4000-8000-000000000003","status":"present","note":"on time"}]'::jsonb),1,'assigned mentor can bulk mark the active batch roster');
+select is((select status from public.attendance_records where session_id='aaaaaaaa-6000-4000-8000-000000000001' and student_profile_id='aaaaaaaa-2000-4000-8000-000000000003'),'present','bulk marking creates the learner attendance record');
+select throws_ok(
+  $q$SELECT public.bulk_mark_attendance('aaaaaaaa-6000-4000-8000-000000000001','[{"student_profile_id":"aaaaaaaa-2000-4000-8000-000000000003","status":"present"},{"student_profile_id":"aaaaaaaa-2000-4000-8000-000000000003","status":"late"}]'::jsonb)$q$,
+  '22023','attendance_roster_duplicate_student','duplicate learners are rejected in a bulk roster'
+);
+select throws_ok(
+  $q$SELECT public.bulk_mark_attendance('aaaaaaaa-6000-4000-8000-000000000001','[{"student_profile_id":"aaaaaaaa-2000-4000-8000-000000000004","status":"present"}]'::jsonb)$q$,
+  '42501','attendance_student_must_be_active_in_batch','cross-branch/non-enrolled learner cannot be marked in this batch'
+);
+select throws_ok(
+  $q$SELECT public.bulk_mark_attendance('aaaaaaaa-6000-4000-8000-000000000002','[{"student_profile_id":"aaaaaaaa-2000-4000-8000-000000000003","status":"present"}]'::jsonb)$q$,
+  '42501','attendance_batch_scope_denied','mentor cannot mark an unassigned batch'
+);
+select throws_ok(
+  $q$SELECT public.request_attendance_correction('aaaaaaaa-7000-4000-8000-000000000001','absent',NULL,'data_entry_error')$q$,
+  '55000','attendance_correction_requires_locked_session','corrections cannot be requested while a session is open'
+);
+reset role;
+update public.attendance_sessions set status='locked' where id='aaaaaaaa-6000-4000-8000-000000000001';
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+set local role authenticated;
+select set_config('test.attendance_correction_id',public.request_attendance_correction('aaaaaaaa-7000-4000-8000-000000000001','absent','approved leave','data_entry_error')::text,true);
+select ok(length(current_setting('test.attendance_correction_id'))>0,'admin can submit a correction request for a locked session');
+select throws_ok(
+  $q$SELECT public.review_attendance_correction(current_setting('test.attendance_correction_id')::uuid,true,'approved_after_review')$q$,
+  '42501','correction_requester_cannot_review','correction requester cannot review their own request'
+);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000009","role":"authenticated"}',true);
+select is(public.review_attendance_correction(current_setting('test.attendance_correction_id')::uuid,true,'approved_after_review'),'approved','independent institution administrator can approve the correction');
+select is((select status from public.attendance_records where id='aaaaaaaa-7000-4000-8000-000000000001'),'absent','approved correction updates attendance status');
+select is((select last_corrected_by from public.attendance_records where id='aaaaaaaa-7000-4000-8000-000000000001'),'10000000-0000-4000-8000-000000000009'::uuid,'attendance correction records the reviewer identity');
+select ok((select last_corrected_at IS NOT NULL from public.attendance_records where id='aaaaaaaa-7000-4000-8000-000000000001'),'attendance correction records its timestamp');
+select is((select status from public.attendance_correction_requests where id=current_setting('test.attendance_correction_id')::uuid),'approved','correction request retains its reviewed state');
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select throws_ok(
+  $q$SELECT public.bulk_mark_attendance('aaaaaaaa-6000-4000-8000-000000000001','[{"student_profile_id":"aaaaaaaa-2000-4000-8000-000000000003","status":"late"}]'::jsonb)$q$,
+  '55000','attendance_session_not_open','locked attendance session rejects further bulk marking'
+);
 
 reset role;
 select * from finish();
