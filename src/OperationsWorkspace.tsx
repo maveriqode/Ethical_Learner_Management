@@ -22,7 +22,12 @@ export default function OperationsWorkspace({module,user,access,onBack}:Props){
   const scope=scopes.find(s=>s.institutionId+":"+s.branchId===scopeKey)??scopes[0];
   const [rows,setRows]=useState<Row[]>([]);
   const [receipts,setReceipts]=useState<Row[]>([]);
+  const [installments,setInstallments]=useState<Row[]>([]);
+  const [refundRequests,setRefundRequests]=useState<Row[]>([]);
   const [showReceiptForm,setShowReceiptForm]=useState(false);
+  const [showInstallmentForm,setShowInstallmentForm]=useState(false);
+  const [showRefundForm,setShowRefundForm]=useState(false);
+  const [refundEvidence,setRefundEvidence]=useState<Record<string,string>>({});
   const [reportCounts,setReportCounts]=useState<Array<[string,number]>>([]);
   const [loading,setLoading]=useState(false);
   const [saving,setSaving]=useState(false);
@@ -47,12 +52,14 @@ export default function OperationsWorkspace({module,user,access,onBack}:Props){
         setReportCounts(counts);setRows([]);
       }else{
         if(module==="Fees & finance"){
-          const [invoices,receiptRows]=await Promise.all([
+          const [invoices,receiptRows,installmentRows,refundRows]=await Promise.all([
             db.from("fee_invoices").select("*").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(100),
-            db.from("fee_receipts").select("*").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).order("received_at",{ascending:false}).limit(100)
+            db.from("fee_receipts").select("*").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).order("received_at",{ascending:false}).limit(100),
+            db.from("fee_invoice_installments").select("*").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).order("invoice_id").order("installment_no"),
+            db.from("fee_refund_requests").select("*").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).order("requested_at",{ascending:false}).limit(100)
           ]);
-          if(invoices.error)throw invoices.error;if(receiptRows.error)throw receiptRows.error;
-          setRows((invoices.data??[]) as Row[]);setReceipts((receiptRows.data??[]) as Row[]);
+          if(invoices.error)throw invoices.error;if(receiptRows.error)throw receiptRows.error;if(installmentRows.error)throw installmentRows.error;if(refundRows.error)throw refundRows.error;
+          setRows((invoices.data??[]) as Row[]);setReceipts((receiptRows.data??[]) as Row[]);setInstallments((installmentRows.data??[]) as Row[]);setRefundRequests((refundRows.data??[]) as Row[]);
         }else{
         const q=await db.from(config.table).select("*").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(100);
         if(q.error)throw q.error;setRows((q.data??[]) as Row[]);
@@ -66,6 +73,54 @@ export default function OperationsWorkspace({module,user,access,onBack}:Props){
   async function invoiceAction(id:string,action:"issue_fee_invoice"|"void_fee_invoice"){
     try{const {error:e}=await getSupabaseClient().rpc(action,{p_invoice_id:id});if(e)throw e;setNotice(action==="issue_fee_invoice"?"Invoice issued and ready for receipts.":"Invoice voided.");await load();}
     catch(e){setError(e instanceof Error?e.message:"Invoice action failed.");}
+  }
+  async function createInstallmentSchedule(e:FormEvent){
+    e.preventDefault();setSaving(true);setError("");setNotice("");
+    try{
+      const invoice=rows.find(row=>row.id===fields.installment_invoice_id);
+      if(!invoice)throw new Error("Select a draft invoice.");
+      const count=Number(fields.installment_count);
+      const interval=Number(fields.interval_days||30);
+      const total=Number(invoice.total_minor);
+      if(!Number.isInteger(count)||count<2||count>24||!Number.isInteger(interval)||interval<1||interval>365||!Number.isSafeInteger(total)||total<=0)throw new Error("Enter 2–24 installments and an interval of 1–365 days.");
+      if(!fields.first_due_date)throw new Error("Choose the first due date.");
+      const base=Math.floor(total/count),remainder=total-base*count;
+      const first=new Date(fields.first_due_date+"T00:00:00.000Z");
+      const schedule=Array.from({length:count},(_,index)=>{
+        const due=new Date(first);due.setUTCDate(first.getUTCDate()+index*interval);
+        return {installment_no:index+1,label:"Installment "+(index+1),amount_minor:base+(index===count-1?remainder:0),due_date:due.toISOString().slice(0,10)};
+      });
+      const {error:e}=await getSupabaseClient().rpc("create_fee_invoice_installments",{p_invoice_id:String(invoice.id),p_installments:schedule});
+      if(e)throw e;setNotice("Installment schedule created and locked to the invoice total.");setFields({});setShowInstallmentForm(false);await load();
+    }catch(e){setError(e instanceof Error?e.message:"Could not create installment schedule.");}
+    finally{setSaving(false);}
+  }
+  async function requestRefund(e:FormEvent){
+    e.preventDefault();setSaving(true);setError("");setNotice("");
+    try{
+      const {error:rpcError}=await getSupabaseClient().rpc("request_fee_refund",{
+        p_invoice_id:fields.refund_invoice_id,p_amount_minor:Number(fields.refund_amount_minor),
+        p_reason_code:fields.refund_reason_code,p_details:fields.refund_details||null
+      });
+      if(rpcError)throw rpcError;setNotice("Refund request recorded for independent review.");setFields({});setShowRefundForm(false);await load();
+    }catch(cause){setError(cause instanceof Error?cause.message:"Could not request refund.");}
+    finally{setSaving(false);}
+  }
+  async function decideRefund(id:string,approve:boolean){
+    setSaving(true);setError("");setNotice("");
+    try{
+      const {error:e}=await getSupabaseClient().rpc("decide_fee_refund",{p_refund_request_id:id,p_approve:approve,p_reason_code:approve?"approved_after_review":"rejected_after_review"});
+      if(e)throw e;setNotice(approve?"Refund approved; manual evidence is required to mark it processed.":"Refund request rejected.");await load();
+    }catch(e){setError(e instanceof Error?e.message:"Refund decision failed.");}
+    finally{setSaving(false);}
+  }
+  async function processRefund(id:string){
+    setSaving(true);setError("");setNotice("");
+    try{
+      const {error:e}=await getSupabaseClient().rpc("record_fee_refund",{p_refund_request_id:id,p_evidence_reference:refundEvidence[id]??""});
+      if(e)throw e;setNotice("Manual refund evidence recorded. This does not execute a gateway transfer.");setRefundEvidence(old=>({...old,[id]:""}));await load();
+    }catch(e){setError(e instanceof Error?e.message:"Could not record refund evidence.");}
+    finally{setSaving(false);}
   }
   async function certificateAction(id:string,action:"issue_learner_certificate"|"revoke_learner_certificate"){
     try{const {error:e}=await getSupabaseClient().rpc(action,{p_certificate_id:id});if(e)throw e;setNotice(action==="issue_learner_certificate"?"Certificate issued.":"Certificate revoked.");await load();}
@@ -99,7 +154,7 @@ export default function OperationsWorkspace({module,user,access,onBack}:Props){
   const field=(key:string,label:string,type="text",required=true)=><label key={key}>{label}<input type={type} value={fields[key]??""} onChange={e=>set(key,e.target.value)} required={required}/></label>;
   return <section className="academic-workspace">
     <div className="academic-heading"><div><p className="eyebrow">INSTITUTION OPERATIONS</p><h1>{config.title}</h1><p>{config.description}</p></div><button className="back-button" onClick={onBack}>‹ Back to overview</button></div>
-    <div className="academic-toolbar"><label>Branch scope<select value={scope?scope.institutionId+":"+scope.branchId:""} onChange={e=>setScopeKey(e.target.value)}>{!scopes.length&&<option value="">No active branch access</option>}{scopes.map(s=><option key={s.branchId} value={s.institutionId+":"+s.branchId}>{s.institutionId.slice(0,8)} · {s.branchId.slice(0,8)}</option>)}</select></label><div className="academic-actions"><button className="academic-secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Refresh</button>{module!=="Reports"&&canWrite&&<><button className="academic-primary" onClick={()=>{setShowForm(v=>!v);setShowReceiptForm(false);}}><Plus size={15}/> Create</button>{module==="Fees & finance"&&<button className="academic-secondary" onClick={()=>{setShowReceiptForm(v=>!v);setShowForm(false);}}><Plus size={15}/> Record receipt</button>}</>}</div></div>
+    <div className="academic-toolbar"><label>Branch scope<select value={scope?scope.institutionId+":"+scope.branchId:""} onChange={e=>setScopeKey(e.target.value)}>{!scopes.length&&<option value="">No active branch access</option>}{scopes.map(s=><option key={s.branchId} value={s.institutionId+":"+s.branchId}>{s.institutionId.slice(0,8)} · {s.branchId.slice(0,8)}</option>)}</select></label><div className="academic-actions"><button className="academic-secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Refresh</button>{module!=="Reports"&&canWrite&&<><button className="academic-primary" onClick={()=>{setShowForm(v=>!v);setShowReceiptForm(false);}}><Plus size={15}/> Create</button>{module==="Fees & finance"&&<><button className="academic-secondary" onClick={()=>{setShowReceiptForm(v=>!v);setShowForm(false);setShowInstallmentForm(false);setShowRefundForm(false);}}><Plus size={15}/> Record receipt</button><button className="academic-secondary" onClick={()=>{setShowInstallmentForm(v=>!v);setShowForm(false);setShowReceiptForm(false);setShowRefundForm(false);}}>Schedule installments</button><button className="academic-secondary" onClick={()=>{setShowRefundForm(v=>!v);setShowForm(false);setShowReceiptForm(false);setShowInstallmentForm(false);}}>Request refund</button></>}</>}</div></div>
     {error&&<div className="academic-alert academic-error" role="alert"><AlertCircle size={16}/>{error}</div>}{notice&&<div className="academic-alert" role="status">{notice}</div>}
     {(showForm||showReceiptForm)&&<form className="academic-form" onSubmit={submit}><h2>{showReceiptForm?"Record manual fee receipt":`New ${config.title.toLowerCase()} record`}</h2>
       {module==="Assessments"&&<>{field("batch_id","Batch ID")}{field("title","Assessment title")}{field("total_marks","Total marks","number")}<label>Type<select value={fields.assessment_type??"assignment"} onChange={e=>set("assessment_type",e.target.value)}><option value="assignment">Assignment</option><option value="quiz">Quiz</option><option value="exam">Exam</option><option value="project">Project</option></select></label><label>Instructions<textarea value={fields.instructions??""} onChange={e=>set("instructions",e.target.value)}/></label></>}
@@ -108,9 +163,29 @@ export default function OperationsWorkspace({module,user,access,onBack}:Props){
       {module==="Live classes"&&<>{field("batch_id","Batch ID")}{field("title","Class title")}{field("starts_at","Starts at","datetime-local")}{field("ends_at","Ends at","datetime-local")}<label>Provider<select value={fields.provider??"external"} onChange={e=>set("provider",e.target.value)}><option value="external">External</option><option value="zoom">Zoom</option><option value="google_meet">Google Meet</option><option value="teams">Microsoft Teams</option></select></label>{field("join_url","Join URL","url",false)}</>}
       {module==="Certificates"&&<>{field("student_profile_id","Learner profile ID")}{field("certificate_number","Certificate number")}{field("title","Certificate title")}<p className="academic-help">New certificates are created as drafts. Issuance requires the authorized review workflow.</p></>}
       {module==="Communication"&&<>{field("title","Announcement title")}<label>Message<textarea required value={fields.body??""} onChange={e=>set("body",e.target.value)}/></label><label>Audience<select value={fields.audience??"all"} onChange={e=>set("audience",e.target.value)}><option value="all">All members</option><option value="students">Students</option><option value="mentors">Mentors</option><option value="staff">Staff</option></select></label></>}
-      <div className="academic-actions"><button type="button" className="academic-secondary" onClick={()=>{setShowForm(false);setShowReceiptForm(false);}}>Cancel</button><button className="academic-primary" disabled={saving}>{saving?<LoaderCircle className="spin" size={15}/>:<Plus size={15}/>} Save draft</button></div>
+      <div className="academic-actions"><button type="button" className="academic-secondary" onClick={()=>{setShowForm(false);setShowReceiptForm(false);setShowInstallmentForm(false);setShowRefundForm(false);}}>Cancel</button><button className="academic-primary" disabled={saving}>{saving?<LoaderCircle className="spin" size={15}/>:<Plus size={15}/>} Save draft</button></div>
+    </form>}
+    {module==="Fees & finance"&&showInstallmentForm&&<form className="academic-form" onSubmit={createInstallmentSchedule}>
+      <h2>Create invoice installment schedule</h2>
+      <label>Draft invoice<select required value={fields.installment_invoice_id??""} onChange={e=>set("installment_invoice_id",e.target.value)}><option value="">Select draft invoice</option>{rows.filter(row=>row.status==="draft"&&!installments.some(i=>i.invoice_id===row.id)).map(row=><option key={String(row.id)} value={String(row.id)}>{String(row.invoice_number)} · {String(row.total_minor)} {String(row.currency)}</option>)}</select></label>
+      {field("installment_count","Number of installments","number")}
+      {field("first_due_date","First due date","date")}
+      {field("interval_days","Days between installments","number",false)}
+      <p className="academic-help">Amounts are split evenly in paise; any remainder is added to the final installment. The database requires the schedule to equal the invoice total exactly. Create the schedule before issuing the invoice.</p>
+      <div className="academic-actions"><button type="button" className="academic-secondary" onClick={()=>setShowInstallmentForm(false)}>Cancel</button><button className="academic-primary" disabled={saving||!rows.some(row=>row.status==="draft"&&!installments.some(i=>i.invoice_id===row.id))}>{saving?<LoaderCircle className="spin" size={15}/>:<Plus size={15}/>} Save schedule</button></div>
+    </form>}
+    {module==="Fees & finance"&&showRefundForm&&<form className="academic-form" onSubmit={requestRefund}>
+      <h2>Request manual refund</h2>
+      <label>Invoice<select required value={fields.refund_invoice_id??""} onChange={e=>set("refund_invoice_id",e.target.value)}><option value="">Select paid invoice</option>{rows.filter(row=>["paid","partially_paid"].includes(String(row.status))).map(row=><option key={String(row.id)} value={String(row.id)}>{String(row.invoice_number)} · {String(row.total_minor)} {String(row.currency)}</option>)}</select></label>
+      {field("refund_amount_minor","Refund amount (paise)","number")}
+      <label>Reason<select required value={fields.refund_reason_code??""} onChange={e=>set("refund_reason_code",e.target.value)}><option value="">Select reason</option><option value="overpayment">Overpayment</option><option value="course_withdrawal">Course withdrawal</option><option value="billing_adjustment">Billing adjustment</option><option value="other">Other</option></select></label>
+      <label>Details<textarea value={fields.refund_details??""} onChange={e=>set("refund_details",e.target.value)} maxLength={2000}/></label>
+      <p className="academic-help">The request reserves available recorded receipts and requires a different staff member to approve it. Processing records a manual/external evidence reference only; no payment gateway transfer is executed.</p>
+      <div className="academic-actions"><button type="button" className="academic-secondary" onClick={()=>setShowRefundForm(false)}>Cancel</button><button className="academic-primary" disabled={saving||!rows.some(row=>["paid","partially_paid"].includes(String(row.status)))}>{saving?<LoaderCircle className="spin" size={15}/>:<Plus size={15}/>} Submit refund request</button></div>
     </form>}
     {module==="Fees & finance"&&scope&&!loading&&<div className="academic-card"><div className="academic-card-head"><div><h2>Payment receipts</h2><p>{receipts.length} manual receipts · latest 100</p></div></div><div className="academic-table-wrap"><table><thead><tr><th>Invoice ID</th><th>Amount (minor units)</th><th>Method</th><th>Received</th><th>Status</th></tr></thead><tbody>{receipts.map((row,i)=><tr key={String(row.id??i)}><td>{String(row.invoice_id??"").slice(0,8)}…</td><td>{String(row.amount_minor??"—")} {String(row.currency??"INR")}</td><td>{String(row.method??"—")}</td><td>{String(row.received_at??"").slice(0,10)}</td><td>{String(row.status??"—")}</td></tr>)}</tbody></table>{!receipts.length&&<p className="academic-no-data">No receipts recorded yet.</p>}</div></div>}
+    {module==="Fees & finance"&&scope&&!loading&&<div className="academic-card"><div className="academic-card-head"><div><h2>Installment schedules</h2><p>{installments.length} scheduled installments</p></div></div><div className="academic-table-wrap"><table><thead><tr><th>Invoice</th><th>Installment</th><th>Due date</th><th>Amount</th><th>Paid</th><th>Status</th></tr></thead><tbody>{installments.map((row,i)=><tr key={String(row.id??i)}><td>{String(rows.find(x=>x.id===row.invoice_id)?.invoice_number??String(row.invoice_id??"").slice(0,8))}</td><td>{String(row.label??row.installment_no)}</td><td>{String(row.due_date??"—")}</td><td>{String(row.amount_minor??"—")}</td><td>{String(row.paid_minor??0)}</td><td><span className="academic-status">{String(row.status??"—")}</span></td></tr>)}</tbody></table>{!installments.length&&<p className="academic-no-data">No installment schedules created.</p>}</div></div>}
+    {module==="Fees & finance"&&scope&&!loading&&<div className="academic-card"><div className="academic-card-head"><div><h2>Refund requests</h2><p>{refundRequests.length} requests · independent approval required</p></div></div><div className="academic-table-wrap"><table><thead><tr><th>Invoice</th><th>Amount</th><th>Reason</th><th>Status</th><th>Requested by</th><th>Decision / processing</th></tr></thead><tbody>{refundRequests.map((row,i)=><tr key={String(row.id??i)}><td>{String(rows.find(x=>x.id===row.invoice_id)?.invoice_number??String(row.invoice_id??"").slice(0,8))}</td><td>{String(row.amount_minor??"—")} {String(row.currency??"INR")}</td><td>{String(row.reason_code??"—")}</td><td><span className="academic-status">{String(row.status??"—")}</span></td><td>{String(row.requested_by??"").slice(0,8)}…</td><td>{row.status==="requested"?<div className="academic-actions"><button className="academic-primary" disabled={saving||row.requested_by===user.id} onClick={()=>void decideRefund(String(row.id),true)}>Approve</button><button className="academic-secondary" disabled={saving||row.requested_by===user.id} onClick={()=>void decideRefund(String(row.id),false)}>Reject</button></div>:row.status==="approved"?<div className="academic-form"><input aria-label="Manual refund evidence reference" value={refundEvidence[String(row.id)]??""} onChange={e=>setRefundEvidence(old=>({...old,[String(row.id)]:e.target.value}))} placeholder="Evidence reference"/><button className="academic-secondary" disabled={saving||!refundEvidence[String(row.id)]?.trim()||row.requested_by===user.id} onClick={()=>void processRefund(String(row.id))}>Record manual refund</button></div>:String(row.evidence_reference??row.decision_reason_code??"—")}</td></tr>)}</tbody></table>{!refundRequests.length&&<p className="academic-no-data">No refund requests yet.</p>}</div></div>}
     {!scope?<div className="academic-empty"><Users size={26}/><h2>No active branch assigned</h2><p>An institution administrator must assign branch access before records can be shown.</p></div>:loading?<div className="academic-empty"><LoaderCircle className="spin" size={24}/> Loading records…</div>:module==="Reports"?<div className="stat-grid">{reportCounts.map(([label,count])=><article className="stat-card" key={label}><div className="stat-top"><span>{label}</span><i className="blue"><Activity size={18}/></i></div><strong className="stat-value">{count}</strong><span className="stat-foot">Visible in selected branch</span></article>)}</div>:<div className="academic-card"><div className="academic-card-head"><div><h2>{config.title} register</h2><p>{rows.length} records shown · latest 100</p></div></div><div className="academic-table-wrap"><table><thead><tr>{config.columns.map(([key,label])=><th key={key}>{label}</th>)}</tr></thead><tbody>{rows.map((row,i)=><tr key={String(row.id??i)}>{config.columns.map(([key])=><td key={key}>{module==="Fees & finance"&&key==="status"&&canWrite&&row.status==="draft"?<button className="academic-primary" onClick={()=>void invoiceAction(String(row.id),"issue_fee_invoice")}>Issue invoice</button>:module==="Fees & finance"&&key==="status"&&canWrite&&row.status==="issued"?<button className="academic-secondary" onClick={()=>void invoiceAction(String(row.id),"void_fee_invoice")}>Void invoice</button>:module==="Certificates"&&key==="status"&&canIssueCertificates&&row.status==="draft"?<button className="academic-primary" onClick={()=>void certificateAction(String(row.id),"issue_learner_certificate")}>Issue</button>:module==="Certificates"&&key==="status"&&canIssueCertificates&&row.status==="issued"?<button className="academic-secondary" onClick={()=>void certificateAction(String(row.id),"revoke_learner_certificate")}>Revoke</button>:module==="Communication"&&key==="status"&&canWrite?<select aria-label={"Announcement status "+String(row.title??"")} value={String(row.status??"draft")} onChange={e=>void updateAnnouncementStatus(String(row.id),e.target.value as "draft"|"published"|"archived")}><option value="draft">Draft</option><option value="published">Publish</option><option value="archived">Archived</option></select>:module==="Assessments"&&key==="status"&&canWrite?<select aria-label={"Assessment status "+String(row.title??"")} value={String(row.status??"draft")} onChange={e=>void updateAssessmentStatus(String(row.id),e.target.value as "draft"|"published"|"closed"|"archived")}><option value="draft">Draft</option><option value="published">Published</option><option value="closed">Closed</option><option value="archived">Archived</option></select>:row[key]===null||row[key]===undefined?"—":key.endsWith("_at")?String(row[key]).replace("T"," ").slice(0,16):String(row[key])}</td>)}</tr>)}</tbody></table>{!rows.length&&<p className="academic-no-data">No records available in this branch yet.</p>}</div></div>}
   </section>;
 }
