@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(7);
+SELECT plan(8);
 
 SELECT has_function(
   'public',
@@ -45,6 +45,14 @@ SELECT ok(
             AND policyname = 'audit_events_platform_read'
             AND roles @> ARRAY['authenticated']::name[]),
   'Platform audit read policy is limited to authenticated sessions and Super Admin predicate'
+);
+
+SELECT ok(
+  (SELECT qual ILIKE '%actor_is_super_admin%'
+   FROM pg_catalog.pg_policies
+   WHERE schemaname = 'public' AND tablename = 'audit_events'
+     AND policyname = 'audit_events_platform_read'),
+  'Platform audit policy checks the active Super Admin predicate'
 );
 
 SELECT ok(
