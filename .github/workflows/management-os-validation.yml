@@ -2,9 +2,6 @@ name: Management OS validation
 
 on:
   pull_request:
-  push:
-    branches:
-      - feature/phase-1d-academic-operations
 
 permissions:
   contents: read
@@ -19,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,22 +25,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Refresh dependency lockfile for patched Vitest
-        run: rm -f package-lock.json && npx --yes npm@11.21.2 install --package-lock-only --ignore-scripts --no-audit
-      - name: Commit refreshed lockfile to the PR branch
-        if: github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          cp package-lock.json /tmp/refreshed-package-lock.json
-          git fetch origin "${{ github.head_ref }}"
-          git checkout -B "${{ github.head_ref }}" FETCH_HEAD
-          cp /tmp/refreshed-package-lock.json package-lock.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          if ! git diff --cached --quiet; then
-            git commit -m "chore: refresh patched dependency lockfile"
-            git push origin "HEAD:${{ github.head_ref }}"
-          fi
+
       - run: npm ci
       - name: Report dependency security advisories
         run: |
@@ -55,13 +37,7 @@ jobs:
       - run: npm test
       - run: npm run test:edge-security
       - run: npm run build
-      - name: Upload regenerated package lock
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: refreshed-package-lock
-          path: package-lock.json
-          if-no-files-found: error
+
 
   database-security:
     name: Local Supabase migrations and security tests
@@ -75,8 +51,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Regenerate dependency lockfile with patched npm
-        run: rm -f package-lock.json && npx --yes npm@11.21.2 install --package-lock-only --ignore-scripts --no-audit
       - run: npm ci
       - name: Start disposable local Supabase
         run: npx supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
