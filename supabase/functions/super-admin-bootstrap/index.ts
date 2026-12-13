@@ -25,6 +25,9 @@ export default {
       return json({ error: "invalid_action" }, 400)
     }
 
+    const { error: contextError } = await ctx.supabase.rpc("get_current_access_context")
+    if (contextError) return json({ error: "caller_context_unavailable" }, 403)
+
     const { data, error } = await ctx.supabaseAdmin.rpc(
       "super_admin_bootstrap_transition",
       { p_actor: user.id, p_action: action },
