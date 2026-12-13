@@ -48,6 +48,10 @@ for (const handler of handlers) {
     assert.match(source, /withSupabase\(\{\s*auth:\s*["']user["']\s*\}/, "disabled invitation endpoint must still require a user JWT");
     assert.ok(source.includes("invitation_onboarding_disabled"), "legacy staff invitation creation must be disabled");
     assert.ok(!source.includes("inviteUserByEmail"), "disabled staff invitation endpoint must never send email");
+  } else if (handler.name === "accept-invitation") {
+    assert.match(source, /withSupabase\(\{\s*auth:\s*["']user["']\s*\}/, "disabled invitation acceptance endpoint must still require a user JWT");
+    assert.ok(source.includes("invitation_onboarding_disabled"), "legacy staff invitation acceptance must be disabled");
+    assert.ok(!source.includes("accept_invitation_by_identity"), "disabled invitation endpoint must not activate old invitation tokens");
   } else {
     assert.match(source, /withSupabase\(\{\s*auth:\s*["']user["']\s*\}/, `${handler.name} must require a verified user JWT`);
     assert.match(source, /ctx\.supabase\.rpc|ctx\.supabase\.from/, `${handler.name} must use the caller-context client for database authorization`);
