@@ -81,4 +81,4 @@ entrypoint = "./functions/admin-activation/index.ts"
 enabled = true
 verify_jwt = false
 import_map = "./functions/admin-activation-otp/deno.json"
-entrypoint = "./functions/admin-activation-otp/index.ts"
+entrypoint = "./functions/admin-activation-otp/index.ts"\n\n[functions.staging-user-provision]\nverify_jwt = true\n
