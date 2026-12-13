@@ -54,7 +54,7 @@ export default function MentorPortal({ user, logout }: Props) {
         Date.parse(x.starts_at) <= now && (!x.ends_at || Date.parse(x.ends_at) > now));
       const batchIds = [...new Set(currentAssignments.map(x => x.batch_id))];
       if (!batchIds.length) {
-        setBatches([]); setSessions([]); setClasses([]); setAssessments([]); setSubmissions([]);
+        setBatches([]); setSessions([]); setClasses([]); setAssessments([]); setSubmissions([]); setAttendanceSessionId(""); setAttendanceRoster([]);
         return;
       }
       const [batchResult, sessionResult, classResult, assessmentResult] = await Promise.all([
