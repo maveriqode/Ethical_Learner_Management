@@ -23,6 +23,16 @@ export default function AcademicOperations({ module, user, access, onBack }: Pro
   const [assignmentBatchId,setAssignmentBatchId] = useState("");
   const [assignmentMentorId,setAssignmentMentorId] = useState("");
   const [showAssignmentForm,setShowAssignmentForm] = useState(false);
+  const [attendanceMode,setAttendanceMode]=useState<"session"|"mark">("session");
+  const [showAttendanceForm,setShowAttendanceForm]=useState(false);
+  const [attendanceBatchId,setAttendanceBatchId]=useState("");
+  const [attendanceDate,setAttendanceDate]=useState("");
+  const [attendanceStart,setAttendanceStart]=useState("");
+  const [attendanceEnd,setAttendanceEnd]=useState("");
+  const [attendanceSessionId,setAttendanceSessionId]=useState("");
+  const [attendanceStudentId,setAttendanceStudentId]=useState("");
+  const [attendanceStatus,setAttendanceStatus]=useState<"present"|"absent"|"late"|"excused">("present");
+  const [attendanceNote,setAttendanceNote]=useState("");
   const [attendance, setAttendance] = useState<Array<{id:string;session_date:string;starts_at:string;ends_at:string;status:string;batch_id:string}>>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -84,6 +94,36 @@ export default function AcademicOperations({ module, user, access, onBack }: Pro
   const canCreate = module === "Admissions" || module === "Courses & batches";
   const canManageMentors = Boolean(scope&&access?.memberships.some(m=>m.institutionId===scope.institutionId&&m.membershipStatus==="active"&&m.roles.some(r=>r.role==="admin"&&r.status==="active")));
   const canManageAdmissions = Boolean(scope&&access?.memberships.some(m=>m.institutionId===scope.institutionId&&m.membershipStatus==="active"&&m.roles.some(r=>["admin","admissions"].includes(r.role)&&r.status==="active")));
+  const canCreateAttendanceSession = canManageAdmissions;
+  const canMarkAttendance = Boolean(scope&&access?.memberships.some(m=>m.institutionId===scope.institutionId&&m.membershipStatus==="active"&&m.roles.some(r=>["admin","admissions","mentor"].includes(r.role)&&r.status==="active")));
+  async function submitAttendance(e:FormEvent){
+    e.preventDefault();if(!scope)return;setSaving(true);setError("");setNotice("");
+    try{
+      const db=getSupabaseClient();
+      if(attendanceMode==="session"){
+        const {error:insertError}=await db.from("attendance_sessions").insert({
+          institution_id:scope.institutionId,branch_id:scope.branchId,batch_id:attendanceBatchId,
+          session_date:attendanceDate,starts_at:new Date(attendanceStart).toISOString(),
+          ends_at:new Date(attendanceEnd).toISOString(),created_by:user.id,status:"open"
+        });
+        if(insertError)throw insertError;
+        setNotice("Attendance session created.");setAttendanceBatchId("");setAttendanceDate("");setAttendanceStart("");setAttendanceEnd("");
+      }else{
+        const selected=attendance.find(x=>x.id===attendanceSessionId);
+        if(!selected)throw new Error("Select an attendance session.");
+        const {error:insertError}=await db.from("attendance_records").insert({
+          institution_id:scope.institutionId,branch_id:scope.branchId,batch_id:selected.batch_id,
+          session_id:selected.id,student_profile_id:attendanceStudentId,status:attendanceStatus,
+          note:attendanceNote||null,marked_by:user.id
+        });
+        if(insertError)throw insertError;
+        setNotice("Attendance record saved.");setAttendanceStudentId("");setAttendanceNote("");
+      }
+      setShowAttendanceForm(false);await reload();
+    }catch(cause){setError(cause instanceof Error?cause.message:"Attendance action failed.");}
+    finally{setSaving(false);}
+  }
+
   async function changeEnquiryStatus(id:string,status:"new"|"contacted"|"qualified"|"converted"|"closed"){
     try{await updateAdmissionEnquiryStatus(id,status);setNotice("Admission enquiry status updated.");await reload();}
     catch(cause){setError(cause instanceof Error?cause.message:"Could not update enquiry status.");}
@@ -124,7 +164,10 @@ export default function AcademicOperations({ module, user, access, onBack }: Pro
       {module==="Mentors & staff"&&<><div className="academic-card-head"><div><h2>Mentor directory</h2><p>{mentors.length} visible mentor profiles</p></div>{canManageMentors&&<button className="academic-primary" onClick={()=>setShowAssignmentForm(v=>!v)}><Plus size={15}/> Assign to batch</button>}</div>
       {showAssignmentForm&&canManageMentors&&<form className="academic-form" onSubmit={assignMentor}><h3>Assign active mentor</h3><label>Mentor<select required value={assignmentMentorId} onChange={e=>setAssignmentMentorId(e.target.value)}><option value="">Select mentor</option>{mentors.filter(m=>m.status==="active").map(m=><option key={m.mentor_user_id} value={m.mentor_user_id}>{m.display_name}</option>)}</select></label><label>Batch ID<input required value={assignmentBatchId} onChange={e=>setAssignmentBatchId(e.target.value)} placeholder="Paste batch UUID"/></label><div className="academic-actions"><button type="button" className="academic-secondary" onClick={()=>setShowAssignmentForm(false)}>Cancel</button><button className="academic-primary" disabled={saving}>{saving?<LoaderCircle className="spin" size={15}/>:<Plus size={15}/>} Assign mentor</button></div></form>}
       <div className="academic-subhead">Batch assignments</div><div className="academic-table-wrap"><table><thead><tr><th>Batch</th><th>Mentor user</th><th>Start</th><th>Status</th></tr></thead><tbody>{mentorAssignments.map(a=><tr key={a.id}><td>{a.batch_id.slice(0,8)}…</td><td>{a.mentor_user_id.slice(0,8)}…</td><td>{new Date(a.starts_at).toLocaleDateString("en-IN")}</td><td><span className="academic-status">{a.status}</span></td></tr>)}</tbody></table>{!mentorAssignments.length&&<p className="academic-no-data">No batch assignments yet.</p>}</div><div className="academic-table-wrap"><table><thead><tr><th>Mentor</th><th>Profile ID</th><th>Status</th></tr></thead><tbody>{mentors.map(row=><tr key={row.id}><td>{row.display_name}</td><td>{row.id.slice(0,8)}…</td><td><span className="academic-status">{row.status}</span></td></tr>)}</tbody></table>{!mentors.length&&<p className="academic-no-data">No mentor profiles available in this branch.</p>}</div></>}
-      {module==="Attendance"&&<><div className="academic-card-head"><div><h2>Attendance sessions</h2><p>{attendance.length} recent sessions</p></div></div><div className="academic-table-wrap"><table><thead><tr><th>Date</th><th>Batch ID</th><th>Time</th><th>Status</th></tr></thead><tbody>{attendance.map(row=><tr key={row.id}><td>{new Date(row.session_date+"T00:00:00").toLocaleDateString("en-IN")}</td><td>{row.batch_id.slice(0,8)}…</td><td>{new Date(row.starts_at).toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})} – {new Date(row.ends_at).toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})}</td><td><span className="academic-status">{row.status}</span></td></tr>)}</tbody></table>{!attendance.length&&<p className="academic-no-data">No attendance sessions scheduled for this branch.</p>}</div></>}
+      {module==="Attendance"&&<><div className="academic-card-head"><div><h2>Attendance sessions</h2><p>{attendance.length} recent sessions</p></div><div className="academic-actions">{canMarkAttendance&&<button className="academic-secondary" onClick={()=>{setAttendanceMode("mark");setShowAttendanceForm(v=>!v);}}>Mark attendance</button>}{canCreateAttendanceSession&&<button className="academic-primary" onClick={()=>{setAttendanceMode("session");setShowAttendanceForm(v=>!v);}}><Plus size={15}/> New session</button>}</div></div>
+      {showAttendanceForm&&<form className="academic-form" onSubmit={submitAttendance}><h3>{attendanceMode==="session"?"Create attendance session":"Mark learner attendance"}</h3>
+        {attendanceMode==="session"?<><label>Batch ID<input required value={attendanceBatchId} onChange={e=>setAttendanceBatchId(e.target.value)}/></label><label>Session date<input type="date" required value={attendanceDate} onChange={e=>setAttendanceDate(e.target.value)}/></label><label>Starts at<input type="datetime-local" required value={attendanceStart} onChange={e=>setAttendanceStart(e.target.value)}/></label><label>Ends at<input type="datetime-local" required value={attendanceEnd} onChange={e=>setAttendanceEnd(e.target.value)}/></label></>:<><label>Session<select required value={attendanceSessionId} onChange={e=>setAttendanceSessionId(e.target.value)}><option value="">Select open session</option>{attendance.filter(x=>x.status==="open").map(x=><option key={x.id} value={x.id}>{x.session_date} · {x.batch_id.slice(0,8)}</option>)}</select></label><label>Learner profile ID<input required value={attendanceStudentId} onChange={e=>setAttendanceStudentId(e.target.value)}/></label><label>Status<select value={attendanceStatus} onChange={e=>setAttendanceStatus(e.target.value as "present"|"absent"|"late"|"excused")}><option value="present">Present</option><option value="absent">Absent</option><option value="late">Late</option><option value="excused">Excused</option></select></label><label>Note<input value={attendanceNote} onChange={e=>setAttendanceNote(e.target.value)}/></label></>}
+        <div className="academic-actions"><button type="button" className="academic-secondary" onClick={()=>setShowAttendanceForm(false)}>Cancel</button><button className="academic-primary" disabled={saving}>{saving?<LoaderCircle className="spin" size={15}/>:<Plus size={15}/>} Save</button></div></form>}<div className="academic-table-wrap"><table><thead><tr><th>Date</th><th>Batch ID</th><th>Time</th><th>Status</th></tr></thead><tbody>{attendance.map(row=><tr key={row.id}><td>{new Date(row.session_date+"T00:00:00").toLocaleDateString("en-IN")}</td><td>{row.batch_id.slice(0,8)}…</td><td>{new Date(row.starts_at).toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})} – {new Date(row.ends_at).toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})}</td><td><span className="academic-status">{row.status}</span></td></tr>)}</tbody></table>{!attendance.length&&<p className="academic-no-data">No attendance sessions scheduled for this branch.</p>}</div></>}
     </div>}
   </section>;
 }
