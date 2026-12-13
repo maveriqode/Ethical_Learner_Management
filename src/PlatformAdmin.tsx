@@ -19,7 +19,7 @@ export default function PlatformAdmin({user,logout}:Props){
   const [view,setView]=useState<View>("Overview");
   const [showProvisionForm,setShowProvisionForm]=useState(false);
   const [showBranchForm,setShowBranchForm]=useState(false);
-  const [provision,setProvision]=useState({slug:"",display_name:"",timezone:"Asia/Kolkata",branch_slug:"main",branch_name:"Main Branch",admin_email:""});
+  const [provision,setProvision]=useState({slug:"",display_name:"",timezone:"Asia/Kolkata",branch_slug:"main",branch_name:"Main Branch"});
   const [branchForm,setBranchForm]=useState({institution_id:"",slug:"",display_name:"",timezone:""});
   async function load(){
     setLoading(true);setError("");
@@ -48,20 +48,16 @@ export default function PlatformAdmin({user,logout}:Props){
   }
   async function provisionInstitution(e:FormEvent){
     e.preventDefault();setError("");setNotice("");
-    if(provision.admin_email.trim().toLowerCase()===(user.email??"").trim().toLowerCase()){
-      setError("This email belongs to the signed-in Super Admin. Enter a different existing, email-confirmed account for the first Institution Admin.");
-      return;
-    }
     setSaving(true);
     try{
       const {error:rpcError}=await getSupabaseClient().rpc("provision_institution_with_admin",{
         p_slug:provision.slug,p_display_name:provision.display_name,p_timezone:provision.timezone,
         p_initial_branch_slug:provision.branch_slug,p_initial_branch_name:provision.branch_name,
-        p_initial_admin_email:provision.admin_email.trim().toLowerCase()
+        p_initial_admin_email:null
       });
       if(rpcError)throw rpcError;
-      setNotice("Institution and initial branch provisioned. A confirmed account was assigned institution-admin access.");
-      setProvision({slug:"",display_name:"",timezone:"Asia/Kolkata",branch_slug:"main",branch_name:"Main Branch",admin_email:""});
+      setNotice("Institution and first branch created successfully. Assign an Institution Admin through the separate verified onboarding workflow.");
+      setProvision({slug:"",display_name:"",timezone:"Asia/Kolkata",branch_slug:"main",branch_name:"Main Branch"});
       setShowProvisionForm(false);await load();setView("Institutions");
     }catch(cause){setError(readableError(cause,"Institution provisioning failed. Check that the admin account exists and has a confirmed email."));}
     finally{setSaving(false);}
@@ -121,7 +117,7 @@ export default function PlatformAdmin({user,logout}:Props){
         <div className="platform-access-banner"><ShieldCheck size={17}/><div><strong>Platform access verified</strong><span>Tenant provisioning and lifecycle changes use audited, super-admin-only database procedures.</span></div><span className="platform-live-pill"><i/> STAGING</span></div>
         {error&&<div className="academic-alert academic-error" role="alert"><AlertTriangle size={16}/>{error}</div>}
         {notice&&<div className="academic-alert" role="status"><CheckCircle2 size={16}/>{notice}</div>}
-        {showProvisionForm&&<form className="academic-form platform-form" onSubmit={provisionInstitution}><div className="platform-form-head"><div><h2>Provision institution</h2><p>Create the tenant, its first branch and assign the first confirmed institution administrator.</p></div><button type="button" onClick={()=>setShowProvisionForm(false)} aria-label="Close"><X size={17}/></button></div><label>Institution name<input required maxLength={160} value={provision.display_name} onChange={e=>setProvision(v=>({...v,display_name:e.target.value}))}/></label><label>Institution slug<input required pattern="[a-z0-9][a-z0-9-]{1,62}" value={provision.slug} onChange={e=>setProvision(v=>({...v,slug:e.target.value.toLowerCase()}))}/></label><label>Timezone<input required value={provision.timezone} onChange={e=>setProvision(v=>({...v,timezone:e.target.value}))}/></label><label>First branch name<input required maxLength={160} value={provision.branch_name} onChange={e=>setProvision(v=>({...v,branch_name:e.target.value}))}/></label><label>First branch slug<input required pattern="[a-z0-9][a-z0-9-]{1,62}" value={provision.branch_slug} onChange={e=>setProvision(v=>({...v,branch_slug:e.target.value.toLowerCase()}))}/></label><label>Confirmed admin email<input required type="email" value={provision.admin_email} onChange={e=>setProvision(v=>({...v,admin_email:e.target.value.toLowerCase()}))}/></label><p className="academic-help platform-form-note">The email must belong to an existing, confirmed account. The Super Admin cannot assign themselves as the tenant administrator.</p><div className="academic-actions"><button type="button" className="academic-secondary" onClick={()=>setShowProvisionForm(false)}>Cancel</button><button className="academic-primary" disabled={saving}>{saving?<LoaderCircle className="spin" size={15}/>:<ShieldCheck size={15}/>} Provision securely</button></div></form>}
+        {showProvisionForm&&<form className="academic-form platform-form" onSubmit={provisionInstitution}><div className="platform-form-head"><div><h2>Provision institution</h2><p>Create the institution and its first branch now. Institution Admin onboarding is handled separately after creation.</p></div><button type="button" onClick={()=>setShowProvisionForm(false)} aria-label="Close"><X size={17}/></button></div><label>Institution name<input required maxLength={160} value={provision.display_name} onChange={e=>setProvision(v=>({...v,display_name:e.target.value}))}/></label><label>Institution slug<input required pattern="[a-z0-9][a-z0-9-]{1,62}" value={provision.slug} onChange={e=>setProvision(v=>({...v,slug:e.target.value.toLowerCase()}))}/></label><label>Timezone<input required value={provision.timezone} onChange={e=>setProvision(v=>({...v,timezone:e.target.value}))}/></label><label>First branch name<input required maxLength={160} value={provision.branch_name} onChange={e=>setProvision(v=>({...v,branch_name:e.target.value}))}/></label><label>First branch slug<input required pattern="[a-z0-9][a-z0-9-]{1,62}" value={provision.branch_slug} onChange={e=>setProvision(v=>({...v,branch_slug:e.target.value.toLowerCase()}))}/></label><p className="academic-help platform-form-note">No admin account is required to create the institution. Tenant access will remain restricted until a verified Institution Admin is onboarded.</p><div className="academic-actions"><button type="button" className="academic-secondary" onClick={()=>setShowProvisionForm(false)}>Cancel</button><button className="academic-primary" disabled={saving}>{saving?<LoaderCircle className="spin" size={15}/>:<ShieldCheck size={15}/>} Provision securely</button></div></form>}
         {showBranchForm&&<form className="academic-form platform-form" onSubmit={createBranch}><div className="platform-form-head"><div><h2>Create institution branch</h2><p>Add a branch under an active institution.</p></div><button type="button" onClick={()=>setShowBranchForm(false)} aria-label="Close"><X size={17}/></button></div><label>Institution<select required value={branchForm.institution_id} onChange={e=>setBranchForm(v=>({...v,institution_id:e.target.value}))}><option value="">Select active institution</option>{institutions.filter(x=>x.status==="active").map(x=><option key={x.id} value={x.id}>{x.display_name} · {x.slug}</option>)}</select></label><label>Branch name<input required maxLength={160} value={branchForm.display_name} onChange={e=>setBranchForm(v=>({...v,display_name:e.target.value}))}/></label><label>Branch slug<input required pattern="[a-z0-9][a-z0-9-]{1,62}" value={branchForm.slug} onChange={e=>setBranchForm(v=>({...v,slug:e.target.value.toLowerCase()}))}/></label><label>Timezone override<input value={branchForm.timezone} onChange={e=>setBranchForm(v=>({...v,timezone:e.target.value}))} placeholder="Use institution timezone"/></label><div className="academic-actions"><button type="button" className="academic-secondary" onClick={()=>setShowBranchForm(false)}>Cancel</button><button className="academic-primary" disabled={saving||!institutions.some(x=>x.id===branchForm.institution_id&&x.status==="active")}>Create branch</button></div></form>}
         {view==="Overview"&&<>
           <section className="platform-stat-grid">
