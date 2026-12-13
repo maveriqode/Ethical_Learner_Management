@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run --environment jsdom",
     "test:edge-security": "node scripts/test-edge-security.mjs",
-    "test:security": "supabase test db supabase/tests/tenant_security_foundation.test.sql supabase/tests/academic_operations.test.sql supabase/tests/operations_modules.test.sql && node scripts/test-invitation-concurrency.mjs"
+    "test:security": "supabase test db supabase/tests/tenant_security_foundation.test.sql supabase/tests/academic_operations.test.sql supabase/tests/operations_modules.test.sql supabase/tests/user_login_identifiers.test.sql && node scripts/test-invitation-concurrency.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
