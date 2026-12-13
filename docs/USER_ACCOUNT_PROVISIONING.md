@@ -6,7 +6,7 @@ Institution administrators create user accounts directly and hand over a generat
 
 ## Roles and scope
 
-- Super Admin can create Institution Admin, Admissions, Finance, Teacher/Mentor, and Student accounts across active institutions.
+- Super Admin can create Admissions, Finance, Teacher/Mentor, and Student accounts across active institutions. Institution Admin accounts remain on the platform-controlled onboarding path.
 - Institution Admin can create Admissions, Finance, Teacher/Mentor, and Student accounts only inside institutions where they hold an active admin role.
 - Institution Admin cannot create another Institution Admin.
 - Mentor and Student assignments require an active branch. Admissions and Finance may be institution-wide or branch-scoped.
@@ -15,7 +15,7 @@ Institution administrators create user accounts directly and hand over a generat
 ## Direct credential workflow
 
 1. Open **User management** from the Super Admin dashboard, or from **Access management → Manage users** as an Institution Admin.
-2. Select the institution, enter the user's name and account email, choose a permitted role and branch where required.
+2. Select the institution, enter the user's name and account email, choose Admissions, Finance, Teacher/Mentor or Student, and select a branch where required. Institution Admin accounts are not created through this direct workflow.
 3. The server creates a confirmed Auth identity with a cryptographically random temporary password and a trusted `app_metadata.must_change_password` flag. No email is sent.
 4. The server stores a private pending provisioning record. The generated Login ID and temporary password are shown once to the administrator. The pending user has no active institution membership, branch membership, or role yet.
 5. The administrator shares both credentials privately. The user signs in with the Login ID and temporary password.
