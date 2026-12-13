@@ -145,7 +145,7 @@ select throws_ok(
 );
 select throws_ok(
   $$select public.request_invitation('90000000-0000-4000-8000-000000000006','aaaaaaaa-0000-4000-8000-000000000001',null,'badmentor@example.test','mentor'::public.app_role)$$,
-  '42501','mentor invitations require a branch scope','mentor invitations require explicit branch scope'
+  '42501','mentor and student invitations require a branch scope','mentor invitations require explicit branch scope'
 );
 select set_config('test.change_request_id',public.request_access_change('90000000-0000-4000-8000-000000000005','aaaaaaaa-1000-4000-8000-000000000006','grant_role','admissions'::public.app_role,'institution',null)::text,true);
 select ok(length(current_setting('test.change_request_id'))=36,'authorized administrator creates role-change request');
