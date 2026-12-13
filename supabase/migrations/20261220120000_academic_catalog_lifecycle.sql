@@ -48,10 +48,10 @@ BEGIN
    WHERE id = p_course_id;
 
   INSERT INTO public.audit_events (
-    institution_id, branch_id, actor_user_id, action, entity_type, entity_id, outcome, reason_code
+    institution_id, branch_id, actor_user_id, action, entity_type, entity_id, request_id, outcome, reason_code
   ) VALUES (
     v_course.institution_id, v_course.branch_id, v_actor,
-    'course.status_updated', 'course', p_course_id, 'accepted', 'status_updated'
+    'course.status_updated', 'course', p_course_id, gen_random_uuid(), 'accepted', 'status_updated'
   );
 
   RETURN p_status;
@@ -117,10 +117,10 @@ BEGIN
    WHERE id = p_batch_id;
 
   INSERT INTO public.audit_events (
-    institution_id, branch_id, actor_user_id, action, entity_type, entity_id, outcome, reason_code
+    institution_id, branch_id, actor_user_id, action, entity_type, entity_id, request_id, outcome, reason_code
   ) VALUES (
     v_batch.institution_id, v_batch.branch_id, v_actor,
-    'batch.status_updated', 'batch', p_batch_id, 'accepted', 'status_updated'
+    'batch.status_updated', 'batch', p_batch_id, gen_random_uuid(), 'accepted', 'status_updated'
   );
 
   RETURN p_status;
