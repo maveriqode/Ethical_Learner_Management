@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(16);
+SELECT plan(18);
 
 SELECT is((SELECT count(*)::integer FROM pg_catalog.pg_policies WHERE schemaname='public' AND tablename='audit_events' AND cmd IN ('SELECT','ALL') AND roles @> ARRAY['authenticated']::name[]),1,'Audit events have one authenticated read policy');
 SELECT ok((SELECT qual ILIKE '%actor_is_super_admin%' AND qual ILIKE '%actor_has_role%' FROM pg_catalog.pg_policies WHERE schemaname='public' AND tablename='audit_events' AND policyname='audit_events_read_platform_or_tenant'),'Audit read combines Super Admin and tenant admin scope');
@@ -22,6 +22,9 @@ SELECT is((SELECT count(*)::integer FROM pg_catalog.pg_policies WHERE schemaname
 SELECT ok(EXISTS(SELECT 1 FROM pg_catalog.pg_policies WHERE schemaname='public' AND tablename='mentor_profiles' AND policyname='mentor_profiles_admin_insert' AND cmd='INSERT'),'Mentor profile insert remains admin-only');
 SELECT ok(EXISTS(SELECT 1 FROM pg_catalog.pg_policies WHERE schemaname='public' AND tablename='mentor_profiles' AND policyname='mentor_profiles_admin_update' AND cmd='UPDATE'),'Mentor profile update remains admin-only');
 SELECT ok(EXISTS(SELECT 1 FROM pg_catalog.pg_policies WHERE schemaname='public' AND tablename='mentor_profiles' AND policyname='mentor_profiles_admin_delete' AND cmd='DELETE'),'Mentor profile delete remains admin-only');
+
+SELECT ok((SELECT qual ILIKE '%SELECT auth.uid%' FROM pg_catalog.pg_policies WHERE schemaname='public' AND tablename='branches' AND policyname='branches_read_platform_or_scoped'),'Branch policy caches auth.uid() per statement');
+SELECT ok((SELECT with_check ILIKE '%SELECT auth.uid%' FROM pg_catalog.pg_policies WHERE schemaname='public' AND tablename='courses' AND policyname='courses_admin_insert'),'Course insert policy caches auth.uid() per statement');
 
 SELECT * FROM finish();
 ROLLBACK;
