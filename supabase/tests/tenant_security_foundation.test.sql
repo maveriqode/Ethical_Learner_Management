@@ -1,5 +1,5 @@
 begin;
-select plan(109);
+select plan(108);
 
 -- Synthetic identities only. These fixtures live in the disposable local DB and roll back.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -160,8 +160,6 @@ select throws_ok(
 select throws_ok(
   $$select public.request_access_change('90000000-0000-4000-8000-000000000004','aaaaaaaa-1000-4000-8000-000000000001','grant_role','mentor'::public.app_role,'institution',null)$$,
   '42501','self or unknown membership changes are prohibited','users cannot change their own role or membership'
-);
-select throws_ok(
 );
 select set_config('test.change_request_id',public.request_access_change('90000000-0000-4000-8000-000000000005','aaaaaaaa-1000-4000-8000-000000000006','grant_role','admissions'::public.app_role,'institution',null)::text,true);
 select ok(length(current_setting('test.change_request_id'))=36,'authorized administrator creates role-change request');
