@@ -32,7 +32,7 @@ BEGIN
     lcs.starts_at,
     lcs.ends_at,
     lcs.status,
-    CASE WHEN lcs.join_url ~* '^https?://' THEN lcs.join_url ELSE NULL END,
+    CASE WHEN lcs.join_url ~* '^https://' THEN lcs.join_url ELSE NULL END,
     b.code,
     b.display_name
   FROM public.student_profiles sp
@@ -54,6 +54,7 @@ BEGIN
    AND lcs.branch_id = b.branch_id
   WHERE sp.user_id = v_actor
     AND sp.status = 'active'
+    AND app_private.actor_has_role(sp.institution_id,sp.branch_id,ARRAY['student']::public.app_role[])
     AND e.status = 'active'
     AND e.starts_at <= lcs.starts_at
     AND (e.ends_at IS NULL OR e.ends_at > lcs.starts_at)
