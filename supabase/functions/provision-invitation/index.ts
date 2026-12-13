@@ -24,7 +24,7 @@ export default {
           p_branch_id: branchId ?? null, p_target_email: email, p_role: role,
         })
     if (error || !uuid(invitationId)) return json({ error: "invitation_not_authorized" }, 403)
-    const { data: currentInvitation, error: readError } = await ctx.supabase
+    const { data: currentInvitation, error: readError } = await ctx.supabaseAdmin
       .from("invitations").select("status").eq("id", invitationId).maybeSingle()
     if (readError || !currentInvitation) return json({ error: "invitation_unavailable" }, 409)
     if (currentInvitation.status !== "delivery_pending") {
