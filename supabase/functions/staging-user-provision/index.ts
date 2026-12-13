@@ -37,39 +37,49 @@ export default {
         || body.displayName.trim().length > 120) {
         return json({ error: "invalid_request" }, 400)
       }
-
       const password = temporaryPassword()
       const normalizedEmail = body.email.trim().toLowerCase()
       const { data: created, error: createError } = await ctx.supabaseAdmin.auth.admin.createUser({
         email: normalizedEmail,
         password,
-        email_confirm: true,
-        user_metadata: { display_name: body.displayName.trim(), provisioning_mode: "staging_manual" },
+        email_confirm: false,
+        user_metadata: { display_name: body.displayName.trim(), provisioning_mode: "staging_manual_confirmation" },
       })
       if (createError || !created.user) {
         const duplicate = createError?.code === "email_exists" || createError?.code === "user_already_exists"
         return json({ error: duplicate ? "account_already_exists" : "account_creation_failed" }, duplicate ? 409 : 502)
       }
+      return json({
+        status: "pending_email_confirmation",
+        userId: created.user.id,
+        temporaryPassword: password,
+        displayName: body.displayName.trim(),
+        role: body.role,
+        institutionId: body.institutionId,
+      })
+    }
 
+    if (action === "activate") {
+      if (!uuid(body.institutionId) || !uuid(body.userId)
+        || (body.branchId != null && !uuid(body.branchId))
+        || !roles.includes(String(body.role))
+        || typeof body.displayName !== "string" || body.displayName.trim().length < 2
+        || body.displayName.trim().length > 120) return json({ error: "invalid_request" }, 400)
+      const { data: lookup, error: lookupError } = await ctx.supabaseAdmin.auth.admin.getUserById(body.userId)
+      if (lookupError || !lookup.user?.email_confirmed_at) {
+        return json({ error: "email_confirmation_required" }, 409)
+      }
       const { data: provisioned, error: provisionError } = await ctx.supabase.rpc("provision_staging_user", {
-        p_user_id: created.user.id,
+        p_user_id: body.userId,
         p_institution_id: body.institutionId,
         p_branch_id: body.branchId ?? null,
         p_role: body.role,
         p_display_name: body.displayName.trim(),
       })
       if (provisionError || !provisioned?.loginId) {
-        await ctx.supabaseAdmin.auth.admin.deleteUser(created.user.id)
         return json({ error: "account_not_authorized_or_provisioning_failed" }, 403)
       }
-      return json({
-        status: "created",
-        loginId: provisioned.loginId,
-        temporaryPassword: password,
-        displayName: body.displayName.trim(),
-        role: body.role,
-        institutionId: body.institutionId,
-      })
+      return json({ status: "created", loginId: provisioned.loginId })
     }
 
     if (action === "reset-password") {
