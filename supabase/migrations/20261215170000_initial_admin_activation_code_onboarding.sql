@@ -159,9 +159,19 @@ BEGIN
     RAISE EXCEPTION USING ERRCODE = '23505', MESSAGE = 'target already has an institution membership';
   END IF;
 
-  UPDATE app_private.initial_admin_activations
-  SET status = 'revoked'
-  WHERE institution_id = p_institution_id AND status = 'pending';
+  WITH revoked AS (
+    UPDATE app_private.initial_admin_activations
+    SET status = 'revoked'
+    WHERE institution_id = p_institution_id AND status = 'pending'
+    RETURNING id, request_id
+  )
+  INSERT INTO public.audit_events (
+    institution_id, actor_user_id, action, entity_type, entity_id, request_id, outcome, reason_code
+  )
+  SELECT p_institution_id, v_actor, 'initial_admin.activation_revoked',
+         'admin_activation', id, request_id, 'rejected', 'replaced_by_new_code'
+  FROM revoked
+  ON CONFLICT DO NOTHING;
 
   INSERT INTO app_private.initial_admin_activations (
     request_id, institution_id, target_email, activation_code_hash,
@@ -387,6 +397,12 @@ BEGIN
       AND (ra.ends_at IS NULL OR ra.ends_at > v_now)
   ) THEN
     UPDATE app_private.initial_admin_activations SET status = 'revoked' WHERE id = v_activation.id;
+    INSERT INTO public.audit_events (
+      institution_id, actor_user_id, action, entity_type, entity_id, request_id, outcome, reason_code
+    ) VALUES (
+      v_activation.institution_id, v_actor, 'initial_admin.activation_rejected',
+      'admin_activation', v_activation.id, v_activation.request_id, 'rejected', 'administrator_already_assigned'
+    ) ON CONFLICT DO NOTHING;
     RETURN jsonb_build_object('status', 'administrator_already_assigned');
   END IF;
 
@@ -394,6 +410,13 @@ BEGIN
     SELECT 1 FROM public.institution_memberships im
     WHERE im.institution_id = v_activation.institution_id AND im.user_id = v_actor
   ) THEN
+    UPDATE app_private.initial_admin_activations SET status = 'revoked' WHERE id = v_activation.id;
+    INSERT INTO public.audit_events (
+      institution_id, actor_user_id, action, entity_type, entity_id, request_id, outcome, reason_code
+    ) VALUES (
+      v_activation.institution_id, v_actor, 'initial_admin.activation_rejected',
+      'admin_activation', v_activation.id, v_activation.request_id, 'rejected', 'already_member'
+    ) ON CONFLICT DO NOTHING;
     RETURN jsonb_build_object('status', 'already_member');
   END IF;
 
