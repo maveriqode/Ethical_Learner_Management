@@ -1,5 +1,5 @@
 begin;
-select plan(126);
+select plan(132);
 
 -- Synthetic identities only. These fixtures live in the disposable local DB and roll back.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -387,10 +387,24 @@ select set_config('test.provisioned_branch_two',public.create_institution_branch
 select is((select status from public.branches where id=current_setting('test.provisioned_branch_two')::uuid),'active','super-admin can add an active branch');
 select is(public.set_branch_status(current_setting('test.provisioned_branch_two')::uuid,'suspended','platform_review'),'suspended','super-admin can suspend a branch');
 select is((select status from public.branches where id=current_setting('test.provisioned_branch_two')::uuid),'suspended','branch suspension is persisted');
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select ok(NOT app_private.actor_has_role(current_setting('test.provisioned_institution')::uuid,current_setting('test.provisioned_branch_two')::uuid,ARRAY['admin']::public.app_role[]),'suspended branch denies tenant admin role checks');
+select ok(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.get_current_access_context()->'memberships') AS m(value) CROSS JOIN LATERAL jsonb_array_elements(m.value->'branches') AS b(value) WHERE b.value->>'branchId'=current_setting('test.provisioned_branch_two')),'suspended branch is removed from tenant access context');
+select set_config('request.jwt.claims','{"sub":"40000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select is(public.set_branch_status(current_setting('test.provisioned_branch_two')::uuid,'active','platform_reactivated'),'active','super-admin can reactivate a suspended branch');
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select ok(app_private.actor_has_role(current_setting('test.provisioned_institution')::uuid,current_setting('test.provisioned_branch_two')::uuid,ARRAY['admin']::public.app_role[]),'reactivated branch restores tenant admin role checks');
+select set_config('request.jwt.claims','{"sub":"40000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select is(public.set_institution_status(current_setting('test.provisioned_institution')::uuid,'suspended','platform_review'),'suspended','super-admin can suspend an institution');
 select is((select status from public.institutions where id=current_setting('test.provisioned_institution')::uuid),'suspended','institution suspension is persisted');
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select ok(NOT app_private.actor_has_role(current_setting('test.provisioned_institution')::uuid,current_setting('test.provisioned_branch')::uuid,ARRAY['admin']::public.app_role[]),'suspended institution denies all tenant role checks');
+select ok(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.get_current_access_context()->'memberships') AS m(value) WHERE m.value->>'institutionId'=current_setting('test.provisioned_institution')),'suspended institution is removed from tenant access context');
+select set_config('request.jwt.claims','{"sub":"40000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select is(public.set_institution_status(current_setting('test.provisioned_institution')::uuid,'active','platform_reactivated'),'active','super-admin can reactivate a suspended institution');
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select ok(app_private.actor_has_role(current_setting('test.provisioned_institution')::uuid,current_setting('test.provisioned_branch')::uuid,ARRAY['admin']::public.app_role[]),'reactivated institution restores tenant admin role checks');
+select set_config('request.jwt.claims','{"sub":"40000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select is(public.set_branch_status(current_setting('test.provisioned_branch_two')::uuid,'closed','platform_retirement'),'closed','super-admin can permanently close a branch');
 select throws_ok(
   $q$SELECT public.set_branch_status(current_setting('test.provisioned_branch_two')::uuid,'active','platform_reactivated')$q$,
