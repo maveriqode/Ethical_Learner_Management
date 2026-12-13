@@ -6,14 +6,18 @@ A tenant-scoped education management platform for institutions, with separate Su
 
 The feature branch contains:
 - Super Admin institution lifecycle and platform access controls.
-- Institution Admin workspace with institution-scoped user and access management.
+- Institution Admin workspace with institution-scoped user and access management, a live module directory and direct workflow shortcuts.
 - Admissions enquiries/applications, learner directory, courses, batches, mentor assignments and attendance.
-- Student and mentor portals, assessments, submissions and grading.
+- Dedicated Student and Mentor portals, plus separate Admissions and Finance workspaces; assessments, submissions and grading.
 - Fee invoices, receipts, installment schedules and controlled refund workflows.
 - Live-class scheduling metadata, certificates, announcements and branch-scoped reporting.
 - Audit-backed role and tenant boundaries enforced by PostgreSQL RLS and trusted Edge Functions.
 
 External payment collection, card storage, email/SMS/push delivery, video-provider provisioning, certificate signing/public verification, file attachment uploads, guardian self-service and external identity/consent integrations are not enabled. See the phase and security documents for exact workflow boundaries.
+
+## Role-based sign-in
+
+The sign-in screen presents separate portals for Super Admin, Institute Admin, Student, Mentor/Teacher, Admissions and Finance. Users select the portal matching their account, then sign in with their Login ID and password. After authentication, the app checks the selected portal against the account's active server-provided role assignment. This selection cannot grant permissions; PostgreSQL RLS and trusted server-side access context remain authoritative. Accounts with a temporary password can complete the mandatory first-login password change before the role check is applied.
 
 ## Account onboarding
 
@@ -37,7 +41,7 @@ See [direct account provisioning](docs/USER_ACCOUNT_PROVISIONING.md).
 
 Requirements: Node.js 22+, npm, and Docker Desktop if you want to run the local Supabase stack.
 
-1. Clone the repository and switch to `feature/admin-activation-code-onboarding` for this staging workflow.
+1. Clone the repository and switch to `feature/institution-admin-dashboard` for the latest integrated staging UI. This branch includes the role-based login and Student, Mentor, Admissions, Finance and Institution Admin workspace updates.
 2. Install dependencies:
    ```powershell
    npm ci

@@ -36,7 +36,8 @@ for (const handler of handlers) {
     assert.ok(source.includes('ctx.supabaseAdmin.rpc("create_pending_staging_user"'), "new accounts must be staged without active roles until first-login password change");
     assert.ok(source.includes("email_confirm: true"), "staging internal identity must be confirmed without sending email");
     assert.ok(source.includes("accounts.learner.invalid"), "new staging accounts must use a reserved non-deliverable internal identity");
-    assert.ok(!source.includes("email(body.email)"), "new staging accounts must not require a user-supplied email");
+    const createAction = source.split('if (action === "create")')[1]?.split('if (action === "attach-existing")')[0] ?? "";
+    assert.ok(!createAction.includes("email(body.email)"), "new staging accounts must not require a user-supplied email; verified existing-account attachment remains separate");
     assert.ok(source.includes("must_change_password: true"), "new accounts must carry a trusted first-login password-change flag");
     assert.ok(!source.includes('action === "activate"'), "manual email-confirmation finalization must be removed");
     assert.ok(source.includes("updateUserById"), "temporary password reset must use the server-side Auth admin client");

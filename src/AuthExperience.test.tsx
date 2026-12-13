@@ -25,20 +25,39 @@ describe("authentication screens", () => {
 
   it("validates missing login credentials before calling Auth", async () => {
     render(<LoginScreen unavailable={false}/>);
-    fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
-    expect(await screen.findByText("Enter your Admin ID.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Student Classes, learning & progress$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Continue as Student/i }));
+    expect(await screen.findByText("Enter your Login ID.")).toBeTruthy();
     expect(auth.invoke).not.toHaveBeenCalled();
   });
 
   it("shows a non-enumerating sign-in error and does not leave a loading state", async () => {
     auth.invoke.mockResolvedValue({ data: null, error: { message: "invalid credentials" } });
     render(<LoginScreen unavailable={false}/>);
-    fireEvent.change(screen.getByLabelText("Admin ID"), { target: { value: "EL-ABCDEF123456" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Student Classes, learning & progress$/i }));
+    fireEvent.change(screen.getByLabelText("Login ID"), { target: { value: "EL-ABCDEF123456" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password123" } });
-    fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
-    expect((await screen.findByRole("alert")).textContent).toContain("Check your Admin ID and password");
+    fireEvent.click(screen.getByRole("button", { name: /Continue as Student/i }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Check your Login ID and password");
     expect(auth.invoke).toHaveBeenCalledWith("admin-id-auth", { body: { loginId: "EL-ABCDEF123456", password: "password123" } });
-    await waitFor(() => expect((screen.getByRole("button", { name: /sign in/i }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect((screen.getByRole("button", { name: /Continue as Student/i }) as HTMLButtonElement).disabled).toBe(false));
+  });
+
+  it("rejects credentials when the selected portal does not match an active assigned role", async () => {
+    auth.invoke.mockImplementation(async (name:string) => {
+      if (name === "admin-id-auth") return { data: { session: { access_token: "token", refresh_token: "refresh" } }, error: null };
+      if (name === "access-context") return { data: { platformRoles: [], memberships: [{ membershipStatus: "active", roles: [{ role: "student", status: "active" }] }] }, error: null };
+      return { data: null, error: null };
+    });
+    auth.setSession.mockResolvedValue({ data: { session: { user: { app_metadata: {} } } }, error: null });
+    auth.signOut.mockResolvedValue({ error: null });
+    render(<LoginScreen unavailable={false}/>);
+    fireEvent.click(screen.getByRole("button", { name: /^Super Admin Platform control & institutions$/i }));
+    fireEvent.change(screen.getByLabelText("Login ID"), { target: { value: "EL-ABCDEF123456" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password123" } });
+    fireEvent.click(screen.getByRole("button", { name: /Continue as Super Admin/i }));
+    expect((await screen.findByRole("alert")).textContent).toContain("not assigned to the selected portal");
+    expect(auth.signOut).toHaveBeenCalledOnce();
   });
 
   it("sends a non-enumerating password recovery request by Admin ID", async () => {
@@ -91,7 +110,7 @@ describe("authentication screens", () => {
     auth.signOut.mockResolvedValue({ error: null });
     auth.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
     render(<AuthExperience>{()=><p>Private workspace</p>}</AuthExperience>);
-    expect(await screen.findByRole("heading", { name: "Sign in to your workspace" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeTruthy();
     expect(auth.signOut).toHaveBeenCalledOnce();
     expect(screen.queryByText("Private workspace")).toBeNull();
   });
@@ -105,7 +124,7 @@ describe("authentication screens", () => {
     auth.onAuthStateChange.mockReturnValue({data:{subscription:{unsubscribe:vi.fn()}}});
     render(<AuthExperience>{({logout})=><button onClick={()=>void logout()}>Test logout</button>}</AuthExperience>);
     fireEvent.click(await screen.findByRole("button",{name:"Test logout"}));
-    expect(await screen.findByRole("heading",{name:"Sign in to your workspace"})).toBeTruthy();
+    expect(await screen.findByRole("heading",{name:"Welcome back"})).toBeTruthy();
     expect(auth.signOut).toHaveBeenCalledOnce();
     expect(screen.queryByText("Private workspace")).toBeNull();
   });
