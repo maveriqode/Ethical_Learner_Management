@@ -215,21 +215,19 @@ CREATE OR REPLACE FUNCTION public.create_pending_staging_user(
 ) RETURNS text
 LANGUAGE sql SECURITY DEFINER
 SET search_path = pg_catalog, app_private, public, pg_temp
-AS $ SELECT app_private.create_pending_staging_user(
-  p_user_id,p_institution_id,p_branch_id,p_role,p_display_name,p_created_by
-) $;
+AS 'SELECT app_private.create_pending_staging_user(p_user_id,p_institution_id,p_branch_id,p_role,p_display_name,p_created_by)';
 
 CREATE OR REPLACE FUNCTION public.complete_staging_user_first_login(p_user_id uuid)
 RETURNS jsonb
 LANGUAGE sql SECURITY DEFINER
 SET search_path = pg_catalog, app_private, public, pg_temp
-AS $ SELECT app_private.complete_staging_user_first_login(p_user_id) $;
+AS 'SELECT app_private.complete_staging_user_first_login(p_user_id)';
 
 CREATE OR REPLACE FUNCTION public.get_staging_user_login_id(p_user_id uuid)
 RETURNS text
 LANGUAGE sql SECURITY DEFINER
 SET search_path = pg_catalog, app_private, public, pg_temp
-AS $ SELECT app_private.get_staging_user_login_id(p_user_id) $;
+AS 'SELECT app_private.get_staging_user_login_id(p_user_id)';
 
 REVOKE ALL ON FUNCTION app_private.create_pending_staging_user(uuid,uuid,uuid,public.app_role,text,uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION app_private.complete_staging_user_first_login(uuid) FROM PUBLIC, anon, authenticated;
