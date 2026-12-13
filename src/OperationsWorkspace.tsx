@@ -30,7 +30,8 @@ export default function OperationsWorkspace({module,user,access,onBack}:Props){
   const [notice,setNotice]=useState("");
   const [showForm,setShowForm]=useState(false);
   const [fields,setFields]=useState<Record<string,string>>({});
-  const canWrite=Boolean(scope&&access?.memberships.some(m=>m.institutionId===scope.institutionId&&m.membershipStatus==="active"&&m.roles.some(r=>r.status==="active"&&(["admin","finance","admissions","mentor"].includes(r.role)))));
+  const writeRoles: string[]=module==="Fees & finance"?["admin","finance"]:module==="Assessments"||module==="Live classes"?["admin","mentor"]:module==="Certificates"||module==="Communication"?["admin","admissions"]:[];
+  const canWrite=Boolean(scope&&access?.memberships.some(m=>m.institutionId===scope.institutionId&&m.membershipStatus==="active"&&m.roles.some(r=>r.status==="active"&&writeRoles.includes(r.role))));
   const load=useCallback(async()=>{
     if(!scope)return;
     setLoading(true);setError("");
@@ -71,7 +72,8 @@ export default function OperationsWorkspace({module,user,access,onBack}:Props){
       if(module==="Live classes")payload={...payload,batch_id:fields.batch_id,title:fields.title?.trim(),provider:fields.provider||"external",join_url:fields.join_url||null,starts_at:new Date(fields.starts_at).toISOString(),ends_at:new Date(fields.ends_at).toISOString(),created_by:user.id};
       if(module==="Certificates")payload={...payload,student_profile_id:fields.student_profile_id,certificate_number:fields.certificate_number?.trim(),title:fields.title?.trim()};
       if(module==="Communication")payload={...payload,title:fields.title?.trim(),body:fields.body?.trim(),audience:fields.audience||"all",status:"draft",created_by:user.id};
-      const q=await db.from(config.table).insert(payload);
+      const targetTable=module==="Fees & finance"&&showReceiptForm?"fee_receipts":config.table;
+      const q=await db.from(targetTable).insert(payload);
       if(q.error)throw q.error;
       setNotice("Record created successfully.");setFields({});setShowForm(false);setShowReceiptForm(false);await load();
     }catch(e){setError(e instanceof Error?e.message:"Could not save the record.");}
