@@ -14,6 +14,8 @@ This runbook is for the staging environment only. Do not use production accounts
 
 Use separate accounts for each role. Institution staff and learners are provisioned by an Institution Admin with a Login ID and one-time temporary password; there is no invitation or email verification step for these accounts. Each new account must change its temporary password on first login.
 
+**Current staging preflight:** the live role inventory has active Super Admin, Institution Admin, Admissions, Mentor and Student assignments. No active Finance assignment was present in the latest check. Before demonstrating Finance, provision a dedicated Finance account through User Management and complete its first-login password change; do not use a shared administrator login as a substitute.
+
 | Role | Demonstration focus |
 | --- | --- |
 | Super Admin | Institution and branch lifecycle, initial Institution Admin activation, platform governance and audit explorer |
