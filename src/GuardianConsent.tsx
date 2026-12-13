@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { AlertTriangle, CheckCircle2, ClipboardList, LoaderCircle, Plus, RefreshCw, ShieldCheck } from "lucide-react";
 import type { AccessContext } from "./lib/tenant-security";
 import { getSupabaseClient } from "./lib/supabase";
+import type { User } from "@supabase/supabase-js";
 
-type Props={access:AccessContext|null;onBack:()=>void};
+type Props={user:User;access:AccessContext|null;onBack:()=>void};
 type Student={id:string;display_name:string;status:string};
 type Relationship={id:string;student_profile_id:string;relationship:string;guardian_full_name:string;guardian_email:string|null;guardian_phone:string|null;verification_status:string;verification_method:string;verification_reference:string|null;created_by:string;created_at:string};
 type Consent={id:string;guardian_relationship_id:string;student_profile_id:string;purpose_code:string;subject_basis:string;notice_version:string;status:string;received_at:string;expires_at:string|null;evidence_reference:string|null};
 
-export default function GuardianConsent({access,onBack}:Props){
+export default function GuardianConsent({user,access,onBack}:Props){
   const scopes=useMemo(()=>(access?.memberships??[]).filter(m=>m.membershipStatus==="active"&&m.roles.some(r=>["admin","admissions"].includes(r.role)&&r.status==="active")).flatMap(m=>m.branches.filter(b=>b.status==="active").map(b=>({institutionId:m.institutionId,branchId:b.branchId}))).filter((s,i,a)=>a.findIndex(x=>x.institutionId===s.institutionId&&x.branchId===s.branchId)===i),[access]);
   const [scopeKey,setScopeKey]=useState("");
   const scope=scopes.find(s=>`${s.institutionId}:${s.branchId}`===scopeKey)??scopes[0];
@@ -92,6 +93,15 @@ export default function GuardianConsent({access,onBack}:Props){
     }catch(cause){setError(cause instanceof Error?cause.message:"Could not record consent.");}
     finally{setSaving(false);}
   }
+  async function revokeRelationship(id:string){
+    setSaving(true);setError("");setNotice("");
+    try{
+      const {error:rpcError}=await getSupabaseClient().rpc("revoke_guardian_relationship",{p_relationship_id:id});
+      if(rpcError)throw rpcError;
+      setNotice("Guardian relationship revoked; active consents were withdrawn and audited.");await reload();
+    }catch(cause){setError(cause instanceof Error?cause.message:"Could not revoke guardian relationship.");}
+    finally{setSaving(false);}
+  }
   async function withdrawConsent(id:string){
     setSaving(true);setError("");setNotice("");
     try{
@@ -124,7 +134,7 @@ export default function GuardianConsent({access,onBack}:Props){
         <label>Evidence reference<input required maxLength={160} value={verificationReference} onChange={e=>setVerificationReference(e.target.value)} placeholder="Internal reference only; do not enter document contents"/></label>
         <div className="academic-actions"><button type="button" className="academic-secondary" onClick={()=>setShowRelationshipForm(false)}>Cancel</button><button className="academic-primary" disabled={saving||!students.length}>{saving?<LoaderCircle className="spin" size={15}/>:<Plus size={15}/>} Save pending relationship</button></div>
       </form>}
-      <section className="academic-card"><div className="academic-card-head"><div><h2>Guardian relationships</h2><p>{relationships.length} records in this branch</p></div></div><div className="academic-table-wrap"><table><thead><tr><th>Learner</th><th>Guardian</th><th>Relationship</th><th>Verification</th><th>Evidence reference</th><th>Action</th></tr></thead><tbody>{relationships.map(r=><tr key={r.id}><td>{students.find(s=>s.id===r.student_profile_id)?.display_name??r.student_profile_id.slice(0,8)}</td><td><strong>{r.guardian_full_name}</strong><br/>{r.guardian_email??r.guardian_phone??"—"}</td><td>{r.relationship.replaceAll("_"," ")}</td><td><span className="academic-status">{r.verification_status}</span></td><td>{r.verification_reference??"—"}</td><td>{r.verification_status==="pending"?(r.created_by!==user.id?<button className="academic-secondary" disabled={saving} onClick={()=>void verifyRelationship(r.id)}>Verify relationship</button>:<span className="academic-help">Awaiting independent reviewer</span>):"—"}</td></tr>)}</tbody></table>{!relationships.length&&<p className="academic-no-data">No guardian relationships recorded.</p>}</div></section>
+      <section className="academic-card"><div className="academic-card-head"><div><h2>Guardian relationships</h2><p>{relationships.length} records in this branch</p></div></div><div className="academic-table-wrap"><table><thead><tr><th>Learner</th><th>Guardian</th><th>Relationship</th><th>Verification</th><th>Evidence reference</th><th>Action</th></tr></thead><tbody>{relationships.map(r=><tr key={r.id}><td>{students.find(s=>s.id===r.student_profile_id)?.display_name??r.student_profile_id.slice(0,8)}</td><td><strong>{r.guardian_full_name}</strong><br/>{r.guardian_email??r.guardian_phone??"—"}</td><td>{r.relationship.replaceAll("_"," ")}</td><td><span className="academic-status">{r.verification_status}</span></td><td>{r.verification_reference??"—"}</td><td>{r.verification_status==="pending"?(r.created_by!==user.id?<button className="academic-secondary" disabled={saving} onClick={()=>void verifyRelationship(r.id)}>Verify relationship</button>:<span className="academic-help">Awaiting independent reviewer</span>):r.verification_status==="verified"?<button className="academic-secondary" disabled={saving} onClick={()=>void revokeRelationship(r.id)}>Revoke relationship</button>:"—"}</td></tr>)}</tbody></table>{!relationships.length&&<p className="academic-no-data">No guardian relationships recorded.</p>}</div></section>
       <section className="academic-card"><div className="academic-card-head"><div><h2>Record consent</h2><p>Only verified relationships can be used for a consent record.</p></div></div><form className="academic-form" onSubmit={recordConsent}>
         <label>Verified guardian<select required value={consentRelationshipId} onChange={e=>setConsentRelationshipId(e.target.value)}><option value="">Select verified guardian</option>{verified.map(r=><option key={r.id} value={r.id}>{r.guardian_full_name} · {students.find(s=>s.id===r.student_profile_id)?.display_name??"Learner"}</option>)}</select></label>
         <label>Purpose<select value={purpose} onChange={e=>setPurpose(e.target.value)}><option value="education_updates">Education updates</option><option value="attendance">Attendance</option><option value="assessment_results">Assessment results</option><option value="child_safety">Child safety</option><option value="billing">Billing</option></select></label>
