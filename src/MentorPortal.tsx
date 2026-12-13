@@ -1,5 +1,5 @@
 import { useEffect,useState } from "react";
-import { Activity,BookOpen,CalendarClock,ClipboardCheck,LoaderCircle,LogOut,Users } from "lucide-react";
+import { BookOpen,CalendarClock,ClipboardCheck,LoaderCircle,LogOut,Users } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { getSupabaseClient } from "./lib/supabase";
 type Props={user:User;logout:()=>Promise<void>};
@@ -42,7 +42,7 @@ export default function MentorPortal({user,logout}:Props){
     <header className="academic-heading"><div><p className="eyebrow">MENTOR PORTAL</p><h1>Welcome, {user.email??"Mentor"}</h1><p>Your assigned batches, sessions and learner assessment activity.</p></div><button className="academic-secondary" onClick={()=>void logout()}><LogOut size={15}/> Sign out</button></header>
     {error&&<div className="academic-alert academic-error" role="alert">{error}</div>}
     {loading?<div className="academic-empty"><LoaderCircle className="spin" size={24}/> Loading assigned batches…</div>:<>
-      <div className="stat-grid">{[{Icon:Users,label:"Assigned batches",value:batches.length},{Icon:CalendarClock,label:"Attendance sessions",value:sessions.length},{Icon:BookOpen,label:"Assessments",value:assessments.length},{Icon:ClipboardCheck,label:"Submissions",value:submissions.length}].map(({Icon,label,value})=><article className="stat-card" key={label}><div className="stat-top"><span>{label}</span><i className="blue"><Icon size={17}/></i></div><strong className="stat-value">{value}</strong></article>)}</div>
+      <div className="stat-grid">{[{Icon:Users,label:"Active assignments",value:assignments.length},{Icon:CalendarClock,label:"Attendance sessions",value:sessions.length},{Icon:BookOpen,label:"Assessments",value:assessments.length},{Icon:ClipboardCheck,label:"Submissions",value:submissions.length}].map(({Icon,label,value})=><article className="stat-card" key={label}><div className="stat-top"><span>{label}</span><i className="blue"><Icon size={17}/></i></div><strong className="stat-value">{value}</strong></article>)}</div>
       {table("My batches",batches,["code","display_name","status","branch_id"])}
       {table("Attendance sessions",sessions,["session_date","batch_id","starts_at","ends_at","status"])}
       {table("Live classes",classes,["title","batch_id","provider","starts_at","ends_at","status"])}
