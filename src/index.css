@@ -275,3 +275,21 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .platform-user-management .access-page{max-width:1480px}
 @media(max-width:900px){.access-page{padding:24px 18px 36px}.access-columns{grid-template-columns:1fr}.access-title-row{align-items:flex-start}.access-scope span{width:100%;margin-left:32px}}
 @media(max-width:560px){.access-title-row{flex-direction:column;align-items:stretch}.access-title-row>button,.access-title-row>a{align-self:flex-start}.access-scope select{width:100%;max-width:none}.access-card{padding:18px}.approval-row{align-items:flex-start;flex-direction:column}.approval-actions{width:100%}}
+
+
+/* Role-based sign-in portal */
+.auth-login-wrap{width:min(100%,560px)}
+.portal-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:0 0 15px}
+.portal-option{min-width:0;min-height:67px;display:flex;align-items:center;gap:10px;text-align:left;padding:10px 11px;border:1px solid #e5e8f0;border-radius:11px;background:#fff;color:#566173;transition:border-color .16s,background .16s,box-shadow .16s}
+.portal-option:hover{border-color:#b9b2f3;background:#fbfaff}
+.portal-option-active{border-color:#7569df;background:#f5f3ff;box-shadow:0 0 0 2px #7569df18}
+.portal-option-icon{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:9px;background:#f0efff;color:#665bd1}
+.portal-option-copy{display:grid;gap:4px;min-width:0;flex:1}
+.portal-option-copy strong{font-size:10px;line-height:1.25;color:#354052}
+.portal-option-copy small{font-size:8px;line-height:1.35;color:#929baa}
+.portal-option-check{width:17px;height:17px;flex:0 0 17px;display:grid;place-items:center;border:1px solid #e0e3eb;border-radius:50%;font-size:10px;font-weight:800;color:#fff}
+.portal-option-active .portal-option-check{border-color:#6a5ed5;background:#6a5ed5}
+.portal-selection-note{display:flex;align-items:center;gap:6px;margin:0 0 12px;color:#7b8494;font-size:9px}
+.portal-selection-note svg{color:#6b60d5}
+.portal-selection-note strong{color:#554ac3}
+@media(max-width:520px){.portal-picker{grid-template-columns:1fr;gap:7px}.portal-option{min-height:58px}.auth-login-wrap{width:100%}}
