@@ -34,19 +34,36 @@ export default function PlatformAdmin({user,logout}:Props){
     }catch(cause){setError(cause instanceof Error?cause.message:"Could not load the platform directory.");}
     finally{setLoading(false);}
   }
+  function readableError(cause:unknown,fallback:string){
+    if(cause&&typeof cause==="object"){
+      const item=cause as {message?:unknown;details?:unknown;hint?:unknown;code?:unknown};
+      const message=typeof item.message==="string"?item.message:"";
+      const details=typeof item.details==="string"?item.details:"";
+      const hint=typeof item.hint==="string"?item.hint:"";
+      const combined=[message,details,hint].filter(Boolean).join(" — ");
+      if(combined)return combined;
+      if(typeof item.code==="string")return `${fallback} (code: ${item.code})`;
+    }
+    return cause instanceof Error&&cause.message?cause.message:fallback;
+  }
   async function provisionInstitution(e:FormEvent){
-    e.preventDefault();setSaving(true);setError("");setNotice("");
+    e.preventDefault();setError("");setNotice("");
+    if(provision.admin_email.trim().toLowerCase()===(user.email??"").trim().toLowerCase()){
+      setError("This email belongs to the signed-in Super Admin. Enter a different existing, email-confirmed account for the first Institution Admin.");
+      return;
+    }
+    setSaving(true);
     try{
       const {error:rpcError}=await getSupabaseClient().rpc("provision_institution_with_admin",{
         p_slug:provision.slug,p_display_name:provision.display_name,p_timezone:provision.timezone,
         p_initial_branch_slug:provision.branch_slug,p_initial_branch_name:provision.branch_name,
-        p_initial_admin_email:provision.admin_email
+        p_initial_admin_email:provision.admin_email.trim().toLowerCase()
       });
       if(rpcError)throw rpcError;
       setNotice("Institution and initial branch provisioned. A confirmed account was assigned institution-admin access.");
       setProvision({slug:"",display_name:"",timezone:"Asia/Kolkata",branch_slug:"main",branch_name:"Main Branch",admin_email:""});
       setShowProvisionForm(false);await load();setView("Institutions");
-    }catch(cause){setError(cause instanceof Error?cause.message:"Could not provision institution.");}
+    }catch(cause){setError(readableError(cause,"Institution provisioning failed. Check that the admin account exists and has a confirmed email."));}
     finally{setSaving(false);}
   }
   async function createBranch(e:FormEvent){
