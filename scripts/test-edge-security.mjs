@@ -19,9 +19,9 @@ for (const handler of handlers) {
     assert.match(source, /ctx\.supabaseAdmin\.auth\.signInWithOtp/, "email OTP must be sent only after activation-code validation");
     assert.doesNotMatch(source, /return json\([^\n]*email/i, "activation OTP endpoint must not reveal the private email");
   } else if (handler.name === "admin-id-auth" || handler.name === "admin-id-recover") {
-    // The sign-in endpoint is the sole unauthenticated exception: it must
-    // accept only an ID + password, resolve the private alias server-side,
-    // and return only the Auth session. Gateway JWT verification stays on.
+    // Admin ID password endpoints are scoped no-session exceptions: they accept
+    // only an ID + password, resolve aliases server-side, and return only Auth
+    // sessions. Gateway JWT verification remains enabled.
     assert.match(config, new RegExp(`\\[functions\\.${handler.name}\\][\\s\\S]*?verify_jwt\\s*=\\s*true`), `${handler.name} must remain behind gateway JWT verification`);
     assert.match(source, /withSupabase\(\{\s*auth:\s*["']none["']\s*\}/, "Admin ID auth must not require a pre-existing user session");
     assert.match(source, /ctx\.supabaseAdmin\.rpc\(\s*["']resolve_login_email["']/, "Admin ID auth must resolve aliases only with the server-side client");
