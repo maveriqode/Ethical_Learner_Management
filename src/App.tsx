@@ -11,6 +11,7 @@ import SuperAdminBootstrap from "./SuperAdminBootstrap";
 import UserProvisioning from "./UserProvisioning";
 import GuardianConsent from "./GuardianConsent";
 import WorkspaceOverview from "./WorkspaceOverview";
+import RoleOperationsPortal from "./RoleOperationsPortal";
 import type { AccessContext } from "./lib/tenant-security";
 import type { User } from "@supabase/supabase-js";
 
@@ -56,6 +57,7 @@ function ManagementShell({user,access,logout,navigate}:{user:User;access:AccessC
   if(activeRoles.includes("super_admin")) return <div className="management-shell-plain"><PlatformAdmin user={user} loginId={access?.loginId} logout={logout}/></div>;
   if(activeRoles.includes("student") && activeRoles.every(role=>role==="student")) return <div className="management-shell-plain"><StudentPortal user={user} logout={logout}/></div>;
   if(activeRoles.includes("mentor") && activeRoles.every(role=>role==="mentor")) return <div className="management-shell-plain"><MentorPortal user={user} logout={logout}/></div>;
+  if(activeRoles.length>0 && activeRoles.every(role=>role==="admissions"||role==="finance")) return <div className="management-shell-plain"><RoleOperationsPortal user={user} access={access} logout={logout} roles={activeRoles as Array<"admissions"|"finance">}/></div>;
   if(window.location.pathname==="/access") return <div className="management-shell-plain"><AccessManagement user={user} access={access!} onBack={()=>go("Overview")}/></div>;
   return <div className="app-shell">
     {mobileOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={()=>setMobileOpen(false)} />}
