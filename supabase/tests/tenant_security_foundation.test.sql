@@ -1,5 +1,5 @@
 begin;
-select plan(106);
+select plan(124);
 
 -- Synthetic identities only. These fixtures live in the disposable local DB and roll back.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -357,6 +357,50 @@ select throws_ok(
   $q$SELECT public.bulk_mark_attendance('aaaaaaaa-6000-4000-8000-000000000001','[{"student_profile_id":"aaaaaaaa-2000-4000-8000-000000000003","status":"late"}]'::jsonb)$q$,
   '55000','attendance_session_not_open','locked attendance session rejects further bulk marking'
 );
+
+
+reset role;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+set local role authenticated;
+select throws_ok(
+  $q$SELECT public.provision_institution_with_admin('demo-school','Demo School','Asia/Kolkata','main','Main Branch','admin-a@example.test')$q$,
+  '42501','platform_super_admin_required','tenant administrator cannot provision a new institution'
+);
+select set_config('request.jwt.claims','{"sub":"40000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select throws_ok(
+  $q$SELECT public.provision_institution_with_admin('demo-self','Demo Self','Asia/Kolkata','main','Main Branch','outsider@example.test')$q$,
+  '42501','platform_super_admin_cannot_be_initial_tenant_admin','platform super-admin cannot self-assign as tenant admin'
+);
+select throws_ok(
+  $q$SELECT public.provision_institution_with_admin('demo-unconfirmed','Demo Unconfirmed','Asia/Kolkata','main','Main Branch','invitee@example.test')$q$,
+  '22023','initial_admin_must_have_confirmed_account','initial institution admin must have a confirmed Auth account'
+);
+select set_config('test.provisioned_institution',(public.provision_institution_with_admin('demo-school','Demo School','Asia/Kolkata','main','Main Branch','admin-a@example.test')->>'institutionId'),true);
+select set_config('test.provisioned_branch',(public.provision_institution_with_admin('demo-school-2','Demo School Two','Asia/Kolkata','main','Main Branch','admin-a@example.test')->>'branchId'),true);
+select ok(length(current_setting('test.provisioned_institution'))>0,'platform super-admin provisions an institution with initial branch and admin');
+select is((select status from public.institutions where id=current_setting('test.provisioned_institution')::uuid),'active','provisioned institution starts active');
+select is((select status from public.branches where id=current_setting('test.provisioned_branch')::uuid),'active','initial branch starts active');
+select is((select status from public.institution_memberships where institution_id=current_setting('test.provisioned_institution')::uuid and user_id='10000000-0000-4000-8000-000000000001'),'active','initial administrator receives active institution membership');
+select is((select role from public.role_assignments where institution_id=current_setting('test.provisioned_institution')::uuid and user_id='10000000-0000-4000-8000-000000000001' and scope_type='institution'),'admin'::public.app_role,'initial administrator receives institution-scoped admin role');
+select set_config('test.provisioned_branch_two',public.create_institution_branch(current_setting('test.provisioned_institution')::uuid,'north-campus','North Campus',NULL)::text,true);
+select is((select status from public.branches where id=current_setting('test.provisioned_branch_two')::uuid),'active','super-admin can add an active branch');
+select is(public.set_branch_status(current_setting('test.provisioned_branch_two')::uuid,'suspended','platform_review'),'suspended','super-admin can suspend a branch');
+select is((select status from public.branches where id=current_setting('test.provisioned_branch_two')::uuid),'suspended','branch suspension is persisted');
+select is(public.set_branch_status(current_setting('test.provisioned_branch_two')::uuid,'active','platform_reactivated'),'active','super-admin can reactivate a suspended branch');
+select is(public.set_institution_status(current_setting('test.provisioned_institution')::uuid,'suspended','platform_review'),'suspended','super-admin can suspend an institution');
+select is((select status from public.institutions where id=current_setting('test.provisioned_institution')::uuid),'suspended','institution suspension is persisted');
+select is(public.set_institution_status(current_setting('test.provisioned_institution')::uuid,'active','platform_reactivated'),'active','super-admin can reactivate a suspended institution');
+select is(public.set_branch_status(current_setting('test.provisioned_branch_two')::uuid,'closed','platform_retirement'),'closed','super-admin can permanently close a branch');
+select throws_ok(
+  $q$SELECT public.set_branch_status(current_setting('test.provisioned_branch_two')::uuid,'active','platform_reactivated')$q$,
+  '55000','closed_branch_is_terminal','closed branch cannot be reactivated'
+);
+select is(public.set_institution_status(current_setting('test.provisioned_institution')::uuid,'closed','platform_retirement'),'closed','super-admin can permanently close an institution');
+select throws_ok(
+  $q$SELECT public.set_institution_status(current_setting('test.provisioned_institution')::uuid,'active','platform_reactivated')$q$,
+  '55000','closed_institution_is_terminal','closed institution cannot be reactivated'
+);
+select ok((select count(*)>=8 from public.audit_events where institution_id=current_setting('test.provisioned_institution')::uuid),'institution, branch, admin assignment and lifecycle changes are audit logged');
 
 reset role;
 select * from finish();
