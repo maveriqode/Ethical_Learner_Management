@@ -1,7 +1,9 @@
 BEGIN;
-SELECT plan(9);
+SELECT plan(10);
 
 SELECT has_function('public','get_my_live_classes',ARRAY['uuid'],'Student live-class RPC exists');
+
+SELECT ok(to_regprocedure('public.get_my_live_classes()') IS NULL,'Unscoped no-argument live-class RPC has been removed');
 
 SELECT ok(
   (SELECT prosecdef FROM pg_catalog.pg_proc WHERE oid='public.get_my_live_classes(uuid)'::regprocedure),
