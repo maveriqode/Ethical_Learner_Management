@@ -35,7 +35,7 @@ export default function PlatformAdmin({user,logout}:Props){
   async function provisionInstitution(e:FormEvent){
     e.preventDefault();setSaving(true);setError("");setNotice("");
     try{
-      const {data,error:rpcError}=await getSupabaseClient().rpc("provision_institution_with_admin",{
+      const {error:rpcError}=await getSupabaseClient().rpc("provision_institution_with_admin",{
         p_slug:provision.slug,p_display_name:provision.display_name,p_timezone:provision.timezone,
         p_initial_branch_slug:provision.branch_slug,p_initial_branch_name:provision.branch_name,
         p_initial_admin_email:provision.admin_email
