@@ -31,7 +31,6 @@ SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
   v_app public.admission_applications%ROWTYPE;
-  v_batch public.batches%ROWTYPE;
   v_student_user_id uuid;
   v_membership_id uuid;
   v_student_profile_id uuid;
@@ -51,7 +50,7 @@ BEGIN
   END IF;
   IF v_app.applicant_email IS NULL THEN RAISE EXCEPTION 'applicant_email_required' USING ERRCODE='23514'; END IF;
 
-  SELECT * INTO v_batch FROM public.batches
+  PERFORM 1 FROM public.batches
   WHERE id=p_batch_id AND institution_id=v_app.institution_id AND branch_id=v_app.branch_id
     AND status='active';
   IF NOT FOUND THEN RAISE EXCEPTION 'active_batch_in_application_branch_required' USING ERRCODE='23503'; END IF;
