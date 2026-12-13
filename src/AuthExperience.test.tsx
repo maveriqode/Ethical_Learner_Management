@@ -25,21 +25,22 @@ describe("authentication screens", () => {
 
   it("validates missing login credentials before calling Auth", async () => {
     render(<LoginScreen unavailable={false}/>);
-    fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
-    expect(await screen.findByText("Choose the portal you want to sign in to.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Student Classes, learning & progress$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Continue as Student/i }));
+    expect(await screen.findByText("Enter your Login ID.")).toBeTruthy();
     expect(auth.invoke).not.toHaveBeenCalled();
   });
 
   it("shows a non-enumerating sign-in error and does not leave a loading state", async () => {
     auth.invoke.mockResolvedValue({ data: null, error: { message: "invalid credentials" } });
     render(<LoginScreen unavailable={false}/>);
-    fireEvent.click(screen.getByRole("button", { name: /Student Classes, learning & progress/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Student Classes, learning & progress$/i }));
     fireEvent.change(screen.getByLabelText("Login ID"), { target: { value: "EL-ABCDEF123456" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password123" } });
-    fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
-    expect((await screen.findByRole("alert")).textContent).toContain("Check your Admin ID and password");
+    fireEvent.click(screen.getByRole("button", { name: /Continue as Student/i }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Check your Login ID and password");
     expect(auth.invoke).toHaveBeenCalledWith("admin-id-auth", { body: { loginId: "EL-ABCDEF123456", password: "password123" } });
-    await waitFor(() => expect((screen.getByRole("button", { name: /sign in/i }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect((screen.getByRole("button", { name: /Continue as Student/i }) as HTMLButtonElement).disabled).toBe(false));
   });
 
   it("sends a non-enumerating password recovery request by Admin ID", async () => {
