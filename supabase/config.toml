@@ -88,3 +88,9 @@ enabled = true
 verify_jwt = true
 import_map = "./functions/staging-user-provision/deno.json"
 entrypoint = "./functions/staging-user-provision/index.ts"
+
+[functions.complete-first-login]
+enabled = true
+verify_jwt = true
+import_map = "./functions/complete-first-login/deno.json"
+entrypoint = "./functions/complete-first-login/index.ts"
