@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Activity, BadgeCheck, Bell, BookOpen, CalendarCheck, CreditCard, GraduationCap, LoaderCircle, LogOut } from "lucide-react";
+import { BadgeCheck, Bell, BookOpen, CalendarCheck, CreditCard, GraduationCap, LoaderCircle, LogOut } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { getSupabaseClient } from "./lib/supabase";
 
