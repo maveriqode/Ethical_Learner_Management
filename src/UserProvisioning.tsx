@@ -64,7 +64,8 @@ export default function UserProvisioning({user,access,onBack}:{user:User;access:
   useEffect(()=>{void reload();},[]);
   useEffect(()=>{if(institutionId){setLoading(true);void loadScope(institutionId).catch(()=>setError("Users or branches could not be loaded for this institution.")).finally(()=>setLoading(false));}},[institutionId]);
   const allowedRoles:ProvisionRole[]=isSuperAdmin?["admin","admissions","finance","mentor","student"]:["admissions","finance","mentor","student"];
-  const needsBranch=role==="mentor"||role==="student";\n  const branchAllowed=role!=="admin";
+  const needsBranch=role==="mentor"||role==="student";
+  const branchAllowed=role!=="admin";
   async function createAccount(event:FormEvent){
     event.preventDefault();setBusy(true);setError("");setNotice("");setCredentials(null);setPendingAccount(null);
     try{
