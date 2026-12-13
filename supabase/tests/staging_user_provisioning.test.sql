@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(20);
+SELECT plan(21);
 
 SELECT ok(
   has_function_privilege('authenticated','public.authorize_staging_user_creation(uuid,uuid,public.app_role,text)','EXECUTE'),
@@ -81,6 +81,10 @@ SELECT ok(
 SELECT ok(
   NOT has_table_privilege('authenticated','app_private.staging_pending_user_provisioning','SELECT'),
   'pending provisioning records remain private from browser clients'
+);
+SELECT ok(
+  NOT has_table_privilege('authenticated','app_private.user_login_ids','SELECT'),
+  'Login ID aliases remain private from browser clients'
 );
 SELECT ok(
   has_function_privilege('service_role','public.get_staging_user_login_id(uuid)','EXECUTE'),
