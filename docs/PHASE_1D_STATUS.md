@@ -38,6 +38,7 @@
 - Admin-only certificate issue/revoke RPCs with audit events; announcement publishing creates idempotent in-app notifications for active branch members.
 - Independent admission application approval/rejection guard; creator cannot approve/reject their own application.
 - Branch-scoped student invitations; after verified acceptance, an approved application can be converted into a student profile and batch enrollment through an audited server-side RPC.
+- Database-level branch/enrollment integrity guards now bind attendance, assessment submissions, fee invoices and certificates to the learner's actual branch and enrollment; assessment and attendance timestamps are server-authoritative.
 - Attendance session creation, learner marking and admin/admissions session locking UI; locked sessions reject record writes.
 - Finance manual receipt entry with invoice-row locking, currency/balance validation, automatic invoice status sync and audit event.
 
@@ -58,7 +59,7 @@
 
 ## Verification state
 
-The current pgTAP files declare 35 academic-operation assertions and 54 additional operations/security metadata assertions. Assertion counts are statically aligned with their plan declarations; this does not mean the tests have passed.
+The current pgTAP files declare 38 academic-operation assertions and 56 additional operations/security metadata assertions. Assertion counts are statically aligned with their plan declarations; this does not mean the tests have passed.
 
 The GitHub connector used here can update repository files but cannot run this repository's local Node/Supabase toolchain. A GitHub Actions validation workflow is present. The latest run is queued and earlier runs were cancelled before jobs started; no passing CI result is confirmed. Consequently, none of the following are claimed as passing on the current branch:
 - `npm ci`
