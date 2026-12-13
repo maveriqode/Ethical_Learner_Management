@@ -14,7 +14,7 @@ This runbook is for the staging environment only. Do not use production accounts
 
 Use separate accounts for each role. Institution staff and learners are provisioned by an Institution Admin with a Login ID and one-time temporary password; there is no invitation or email verification step for these accounts. Each new account must change its temporary password on first login.
 
-**Current staging preflight:** the live role inventory has active Super Admin, Institution Admin, Admissions, Mentor and Student assignments. No active Finance assignment was present in the latest check. Before demonstrating Finance, provision a dedicated Finance account through User Management and complete its first-login password change; do not use a shared administrator login as a substitute.
+**Current staging preflight (2026-12-14):** active Super Admin, Institution Admin, Admissions, Finance, Mentor and Student assignments are present in the Test institution. Finance already exists; do not provision a duplicate account. The Ethical Learner institution currently has no active role assignments.
 
 | Role | Demonstration focus |
 | --- | --- |
@@ -33,13 +33,13 @@ Use separate accounts for each role. Institution staff and learners are provisio
 4. **Admissions enrollment:** after approval, select an already activated learner and an active batch, then use **Provision learner**. Confirm the application is linked to the learner.
 5. **Mentor:** open an assigned batch, mark attendance in an open session, view the live-class schedule, and grade a submitted assessment. Only assigned batches are available.
 6. **Student:** sign in with the learner account and show enrolments, upcoming live classes, assessment submission, attendance, fees, certificates and notifications.
-7. **Finance:** create an invoice using the learner selector and rupee amounts, record a manual receipt, show installment schedules, and demonstrate the independent refund decision/evidence workflow.
+7. **Finance:** create a draft invoice using the learner selector and rupee amounts. If demonstrating installments, create the schedule while the invoice is still draft, then issue it. Record a manual receipt against an issued, partially-paid or overdue invoice and confirm the balance/status and installment allocation update. For refunds, use a second authorized staff account to approve/reject the request, then record manual evidence separately.
 
 ## Important workflow controls
 
 - Final admission decisions require an independent reviewer.
 - Batch cancellation is blocked while active learner enrollments exist. Complete the batch instead, or resolve enrollments through the approved workflow.
-- Finance receipts are manual records. The platform does not collect or settle payments through a payment gateway in this staging build.
+- Finance receipts are manual records. The platform does not collect or settle payments through a payment gateway in this staging build. An invoice is a draft until issued; installment schedules must be created before issue. Overdue invoices remain eligible for manual receipt reconciliation.
 - Refund approval and recording manual refund evidence are separate actions; the requester cannot approve their own request.
 - Staff and learner first login requires a password change before workspace access.
 - User Management and institution-wide Access Management require an Institution Admin with institution-wide scope. Branch-scoped staff only see the branches and workflows assigned to them.
