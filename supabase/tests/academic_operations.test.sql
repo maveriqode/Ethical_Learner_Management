@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(31);
+SELECT plan(34);
 
 SELECT has_table('public','admission_enquiries');
 SELECT has_table('public','admission_applications');
@@ -36,6 +36,10 @@ SELECT ok((SELECT count(*)=1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.prona
 SELECT ok((SELECT count(*)=1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='app_private' AND p.proname='audit_academic_change'),'academic audit trigger function exists');
 
 SELECT ok((SELECT count(*)=1 FROM pg_trigger WHERE tgname='admission_application_review_guard' AND NOT tgisinternal),'admission decisions require independent review trigger');
+
+SELECT ok(has_function_privilege('authenticated','public.convert_approved_admission_application(uuid,uuid)','EXECUTE'),'authenticated may invoke guarded admission conversion RPC');
+SELECT ok((SELECT pg_get_constraintdef(oid) LIKE '%student%' FROM pg_constraint WHERE conrelid='public.invitations'::regclass AND conname='invitations_requested_role_check'),'student is an allowed invitation role');
+SELECT ok((SELECT pg_get_constraintdef(oid) LIKE '%student%' FROM pg_constraint WHERE conrelid='public.invitations'::regclass AND conname='invitations_student_branch_scope_check'),'student invitations require branch scope');
 
 SELECT * FROM finish();
 ROLLBACK;
