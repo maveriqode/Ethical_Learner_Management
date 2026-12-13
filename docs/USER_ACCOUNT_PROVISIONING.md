@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Institution administrators create user accounts directly and hand over a generated Login ID and temporary password. No invitation, OTP, email confirmation step, or manual Supabase Auth operation is part of this staging workflow. It is pinned to Supabase project `nqautevgnztparltgcup` and is not a production onboarding method.
+Institution administrators create user accounts directly and hand over a generated Login ID and temporary password. No invitation, OTP, email confirmation step, or manual Supabase Auth operation is part of this staging workflow. The migration also revokes outstanding staff invitations so previously sent links cannot be used to bypass direct credentials. It is pinned to Supabase project `nqautevgnztparltgcup` and is not a production onboarding method.
 
 ## Roles and scope
 
