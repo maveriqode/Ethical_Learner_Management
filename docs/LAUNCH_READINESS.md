@@ -33,17 +33,20 @@ These areas exist in the current branch and must still pass live role-by-role ac
 - Global audit event explorer, platform configuration and delegated platform-role management are not exposed in the current Super Admin UI.
 - Some workspace navigation entries may be operational module placeholders or preview surfaces; each must be tested for real read/write behavior before it is represented as complete.
 
-## Live staging security observations (2026-12-13)
+## Live staging security observations (2026-12-14)
 
 Read-only inspection of the connected staging project found:
 
 - No critical Supabase security advisor findings at inspection time.
 - All 37 public tables had RLS enabled.
 - Five `app_private` tables had RLS enabled with no policies; this is intentional only while browser grants remain revoked and must be rechecked if the schema exposure model changes.
-- 52 public SECURITY DEFINER functions were owned by `postgres`, had a fixed `search_path`, and none were executable by `anon`. After disabling legacy invitation endpoints, 38 remain executable by `authenticated`; this is an advisor warning, not proof of a vulnerability, but every exposed RPC still requires a per-function authorization/input/side-effect review and test evidence.
-- Supabase Auth leaked-password protection is disabled. Enable it in the staging Auth password-security settings and verify the setting before production.
+- 52 public SECURITY DEFINER functions were owned by `postgres` and had fixed `search_path` settings; none were executable by `anon` at the prior catalog inspection. After disabling legacy invitation endpoints, 38 were executable by `authenticated`. A follow-up catalog review found all 38 read authenticated identity context, 35 use the application role/scope helpers, and the remaining three are identity-bound activation/login-ID functions. All 38 were non-executable by `anon`, `PUBLIC`, and `service_role`, and each had a `pg_catalog`-first fixed search path. The Supabase advisor warning is therefore an exposure inventory, not proof of a vulnerability; the functions remain callable by signed-in users because they are guarded workflows. The new direct-onboarding admission migration retires the old invitation-dependent conversion RPC, reducing the expected authenticated-executable count to 37 after migration application.
+- Supabase Auth leaked-password protection is disabled by explicit owner decision and is to remain disabled for this staging/demo scope. This is a known accepted security warning, not a passing control; production release approval remains blocked unless this risk is reconsidered.
 - **Legacy invitation onboarding RPCs are now disabled at the database boundary:** `request_invitation`, `record_invitation_delivery`, `accept_invitation`, `accept_invitation_by_identity` and `get_invitation_context` are not executable by anon, authenticated or service_role. Their Edge Function handlers also return HTTP 410. The authorized `revoke_invitation` cleanup operation remains available to authenticated admins for historical records. A local SQL assertion and a separate local RPC-grant check now guard this policy; both still require execution on a clean local Supabase stack.
 - Do not blanket-revoke all SECURITY DEFINER functions; many are intentionally used as guarded, authenticated workflows.
+- The local validation run reported on 2026-12-14 passed: 389/389 database security assertions across six pgTAP files, 8/8 frontend tests, Edge security checks, TypeScript checks, Vite production build, and Supabase DB lint with no schema errors. This evidence applies to commit `0336987`; rerun the suite after the direct-admission-enrollment changes before accepting the newer commit.
+- Admissions conversion was found to still require an accepted student invitation, which conflicts with direct Login ID + temporary-password onboarding. The staging branch now changes this workflow to select an already activated learner in the same institution/branch, validates the active student membership/role in the RPC, and records enrollment/application audit events. The legacy two-argument invitation-dependent RPC is revoked. This change is pending clean local regression and hosted-staging verification.
+- The current Vercel preview is stale: the latest deployment lookup for `staging/client-demo` was READY on commit `003241f`, while commit `0336987` had no matching deployment. Do not use that preview as proof of the latest UI until a new deployment is READY on the accepted staging commit.
 
 ## Mandatory acceptance matrix
 
