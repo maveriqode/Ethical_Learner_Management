@@ -3,7 +3,7 @@
 ## What is present on this feature branch
 
 ### Authentication and tenant foundation
-- Independent institution/branch workspace, invitation-based onboarding for staff and branch-scoped students, access management and caller-JWT Edge Function boundaries from the Phase 1B foundation.
+- Independent institution/branch workspace, direct Login ID + one-time temporary-password onboarding for staff and learners, access management and caller-JWT Edge Function boundaries. Legacy invitation onboarding for staff/learners is disabled in the current staging flow.
 - Role model: super_admin, admin, admissions, finance, mentor, student. Role assignments are server-side and tenant/branch scoped.
 - The original Phase 1B/1C PRs remain separate; this branch is based on the Phase 1B auth foundation.
 
@@ -58,7 +58,7 @@
 
 ## Still not complete
 
-- Self-service admission submission and bulk student import; current onboarding is staff-managed and identity-verified invitation based.
+- Self-service admission submission and bulk student import; current staff/learner onboarding is administrator-managed with generated Login ID + temporary password and mandatory first-login password change. The first production Institution Admin continues to use activation code + verified-email OTP.
 - Guardian self-service onboarding, identity-proof verification integration, legal review of age/lawful-guardian basis and notice/retention policy, purpose-specific delegated access grants and guardian portal. The current staff-managed register is an evidence/consent ledger only; it does not grant access.
 - Bulk mentor assignment management and staff offboarding; secure create/end RPCs and admin UI for assigning mentors and ending active assignments are present.
 - Attendance exports, correction analytics and scheduled attendance reporting; session-time roster loading, bulk marking, locking, correction requests, independent review and audit metadata are implemented.
@@ -93,7 +93,7 @@ These results validate the feature-branch code and migrations in a disposable lo
 
 ## Explicit safety boundaries
 
-- No hosted Supabase migration/configuration, auth setting, storage bucket or Edge Function deployment was made.
+- No production Supabase migration/configuration, auth setting, storage bucket or Edge Function deployment was made. The dedicated staging project is separate and is covered by the hosted staging rollout note below.
 - The existing public Ethical Learner website/admin and its Supabase projects were not accessed or changed.
 - No paid provider, payment gateway, email/SMS service or video service was enabled.
 - No PR was merged and no production deployment was made.
