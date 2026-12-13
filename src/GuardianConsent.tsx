@@ -10,7 +10,7 @@ type Relationship={id:string;student_profile_id:string;relationship:string;guard
 type Consent={id:string;guardian_relationship_id:string;student_profile_id:string;purpose_code:string;subject_basis:string;notice_version:string;status:string;received_at:string;expires_at:string|null;evidence_reference:string|null};
 
 export default function GuardianConsent({user,access,onBack}:Props){
-  const scopes=useMemo(()=>(access?.memberships??[]).filter(m=>m.membershipStatus==="active"&&m.roles.some(r=>["admin","admissions"].includes(r.role)&&r.status==="active")).flatMap(m=>m.branches.filter(b=>b.status==="active").map(b=>({institutionId:m.institutionId,branchId:b.branchId}))).filter((s,i,a)=>a.findIndex(x=>x.institutionId===s.institutionId&&x.branchId===s.branchId)===i),[access]);
+  const scopes=useMemo(()=>(access?.memberships??[]).filter(m=>m.membershipStatus==="active").flatMap(m=>m.branches.filter(b=>b.status==="active"&&m.roles.some(r=>["admin","admissions"].includes(r.role)&&r.status==="active"&&(r.scope==="institution"||(r.scope==="branch"&&r.branchId===b.branchId)))).map(b=>({institutionId:m.institutionId,branchId:b.branchId}))).filter((s,i,a)=>a.findIndex(x=>x.institutionId===s.institutionId&&x.branchId===s.branchId)===i),[access]);
   const [scopeKey,setScopeKey]=useState("");
   const scope=scopes.find(s=>`${s.institutionId}:${s.branchId}`===scopeKey)??scopes[0];
   const [students,setStudents]=useState<Student[]>([]);
