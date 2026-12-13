@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(32);
+SELECT plan(35);
 
 SELECT has_table('public','fee_invoices');
 SELECT has_table('public','fee_receipts');
@@ -36,6 +36,10 @@ SELECT ok((SELECT count(*)=1 FROM pg_policies WHERE schemaname='public' AND tabl
 SELECT ok((SELECT count(*)=1 FROM pg_policies WHERE schemaname='public' AND tablename='fee_receipts' AND policyname='fee_receipts_finance_read'),'receipt reads are finance scoped');
 SELECT ok((SELECT count(*)=1 FROM pg_policies WHERE schemaname='public' AND tablename='assessments' AND policyname='assessments_batch_read'),'assessment reads use batch access');
 SELECT ok((SELECT count(*)=1 FROM pg_policies WHERE schemaname='public' AND tablename='live_class_sessions' AND policyname='live_class_batch_read'),'live class reads use batch access');
+
+SELECT ok((SELECT count(*)=1 FROM pg_policies WHERE schemaname='public' AND tablename='attendance_records' AND policyname='attendance_records_staff_insert' AND with_check LIKE '%status%'),'attendance inserts require an open session');
+SELECT ok((SELECT count(*)=1 FROM pg_policies WHERE schemaname='public' AND tablename='attendance_records' AND policyname='attendance_records_staff_update' AND qual LIKE '%status%'),'attendance updates are blocked after session lock');
+SELECT ok((SELECT count(*)=1 FROM pg_policies WHERE schemaname='public' AND tablename='assessment_submissions' AND policyname='assessment_submissions_student_insert' AND with_check LIKE '%published%'),'learner submissions require a published assessment window');
 
 SELECT * FROM finish();
 ROLLBACK;
