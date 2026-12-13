@@ -6,7 +6,7 @@ An independent education management system for Ethical Learner. This repository 
 
 The feature branch contains branch-scoped admissions enquiries/applications, learner directory, courses and batch management, mentor profiles/assignments, attendance sessions and marking. Admission decisions require an independent reviewer; approved applications can be converted into a linked student profile and batch enrollment after the applicant accepts a verified branch-scoped student invitation. See [implementation status](docs/PHASE_1D_STATUS.md).
 
-## Phase 1E–1M status (draft)
+## Phase 1E–1P status (draft)
 
 The branch also contains student and mentor portals; assessment creation, student text submissions and batch-scoped mentor grading; fee invoices and manual receipts with balance/currency guards; live-class scheduling metadata; admin certificate issue/revoke; announcements with in-app notification fan-out; and branch-scoped dashboard/report counts. Admins can create batches and assign mentors through audited, role-checked database functions. Online payment collection, card storage, video-provider provisioning, email/SMS/push delivery, certificate PDFs/signatures/public verification, attachment uploads and parent/guardian consent flows are not enabled.
 
