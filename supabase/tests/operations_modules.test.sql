@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(42);
+SELECT plan(44);
 
 SELECT has_table('public','fee_invoices');
 SELECT has_table('public','fee_receipts');
@@ -51,6 +51,9 @@ SELECT ok((SELECT count(*)=1 FROM pg_policies WHERE schemaname='public' AND tabl
 
 SELECT ok((SELECT count(*)=1 FROM pg_trigger WHERE tgname='institution_announcement_fanout' AND NOT tgisinternal),'published announcements fan out to in-app notifications');
 SELECT ok((SELECT count(*)=1 FROM information_schema.columns WHERE table_schema='public' AND table_name='user_notifications' AND column_name='source_entity_id'),'notification source entity is stored for idempotency');
+
+SELECT ok(has_function_privilege('authenticated','public.issue_learner_certificate(uuid)','EXECUTE'),'authenticated may invoke admin-guarded certificate issue RPC');
+SELECT ok(has_function_privilege('authenticated','public.revoke_learner_certificate(uuid)','EXECUTE'),'authenticated may invoke admin-guarded certificate revoke RPC');
 
 SELECT * FROM finish();
 ROLLBACK;
