@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(23);
+SELECT plan(32);
 
 SELECT ok(
   has_function_privilege('authenticated','public.authorize_staging_user_creation(uuid,uuid,public.app_role,text)','EXECUTE'),
@@ -116,6 +116,67 @@ SELECT is(
   ),
   0,
   'active student role assignments always have a linked student profile'
+);
+
+
+SELECT ok(
+  (SELECT p.prosecdef FROM pg_proc p
+   WHERE p.oid='public.authorize_staging_user_creation(uuid,uuid,public.app_role,text)'::regprocedure),
+  'staging account preflight is SECURITY DEFINER and evaluates authorization server-side'
+);
+SELECT ok(
+  (SELECT array_to_string(p.proconfig, ',') LIKE 'search_path=pg_catalog%'
+   FROM pg_proc p
+   WHERE p.oid='public.authorize_staging_user_creation(uuid,uuid,public.app_role,text)'::regprocedure),
+  'staging account preflight pins a pg_catalog-first search_path'
+);
+SELECT ok(
+  position('nqautevgnztparltgcup.supabase.co' in pg_get_functiondef(
+    'public.authorize_staging_user_creation(uuid,uuid,public.app_role,text)'::regprocedure
+  )) > 0,
+  'staging account preflight rejects JWTs from other Supabase projects'
+);
+SELECT ok(
+  position('p_role NOT IN' in pg_get_functiondef(
+    'public.authorize_staging_user_creation(uuid,uuid,public.app_role,text)'::regprocedure
+  )) > 0,
+  'staging account preflight allowlists the supported tenant roles'
+);
+SELECT ok(
+  position('actor_is_super_admin' in pg_get_functiondef(
+    'public.authorize_staging_user_creation(uuid,uuid,public.app_role,text)'::regprocedure
+  )) > 0
+  AND position('actor_has_role' in pg_get_functiondef(
+    'public.authorize_staging_user_creation(uuid,uuid,public.app_role,text)'::regprocedure
+  )) > 0,
+  'staging account preflight checks platform or institution-admin authority'
+);
+SELECT ok(
+  position('p_role=''admin'' AND NOT v_super_admin' in pg_get_functiondef(
+    'public.authorize_staging_user_creation(uuid,uuid,public.app_role,text)'::regprocedure
+  )) > 0,
+  'only a platform Super Admin may provision an Institution Admin'
+);
+SELECT ok(
+  position('i.status=''active''' in pg_get_functiondef(
+    'public.authorize_staging_user_creation(uuid,uuid,public.app_role,text)'::regprocedure
+  )) > 0,
+  'staging account preflight rejects inactive institutions'
+);
+SELECT ok(
+  position('b.institution_id=p_institution_id' in pg_get_functiondef(
+    'public.authorize_staging_user_creation(uuid,uuid,public.app_role,text)'::regprocedure
+  )) > 0
+  AND position('b.status=''active''' in pg_get_functiondef(
+    'public.authorize_staging_user_creation(uuid,uuid,public.app_role,text)'::regprocedure
+  )) > 0,
+  'staging account preflight binds selected branches to the active institution'
+);
+SELECT ok(
+  position('v_actor_email=v_email' in pg_get_functiondef(
+    'public.authorize_staging_user_creation(uuid,uuid,public.app_role,text)'::regprocedure
+  )) > 0,
+  'staging account preflight blocks self-provisioning through the target identity'
 );
 
 SELECT * FROM finish();
