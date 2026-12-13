@@ -30,9 +30,10 @@
 - Announcements require an active role in the branch.
 - Notification reads are recipient-only.
 - pgTAP schema/RLS/policy checks are included in the security test script.
-- Admin-only mentor-to-batch assignment and end-assignment RPCs with audit events.
+- Admin-only mentor-to-batch assignment and end-assignment RPCs with audit events; admins/admissions can create batches and schedule batch sessions.
 - Role-specific student and mentor portals; student portal shows own enrolments, attendance, submissions, invoices, certificates and notifications; mentor portal shows assigned batches and scoped academic activity.
 - Student text-only assessment submission for published assessments in an enrolled batch; one submission per assessment.
+- Mentor/admin batch-scoped grading RPC and mentor gradebook feedback UI; marks are bounded by assessment total and audited.
 - Mentor/admin batch-scoped grading RPC and mentor gradebook feedback UI; grades are audited and bounded by assessment total marks.
 - Admin-only certificate issue/revoke RPCs with audit events; announcement publishing creates idempotent in-app notifications for active branch members.
 - Independent admission application approval/rejection guard; creator cannot approve/reject their own application.
@@ -57,7 +58,9 @@
 
 ## Verification state
 
-The GitHub connector used here can update repository files but cannot run this repository's local Node/Supabase toolchain. A GitHub Actions validation workflow is present, but the runs observed for this branch were cancelled before any jobs started. Consequently, none of the following are claimed as passing on the current branch:
+The current pgTAP files declare 34 academic-operation assertions and 52 additional operations/security metadata assertions. Assertion counts are statically aligned with their plan declarations; this does not mean the tests have passed.
+
+The GitHub connector used here can update repository files but cannot run this repository's local Node/Supabase toolchain. A GitHub Actions validation workflow is present. The latest run is queued and earlier runs were cancelled before jobs started; no passing CI result is confirmed. Consequently, none of the following are claimed as passing on the current branch:
 - `npm ci`
 - `npm run typecheck`
 - `npm test`
