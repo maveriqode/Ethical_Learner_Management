@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { AuthExperience, LoginScreen, RecoverScreen, ResetPasswordScreen } from "./AuthExperience";
+import { AdminActivationScreen, AuthExperience, LoginScreen, RecoverScreen, ResetPasswordScreen } from "./AuthExperience";
 
 const auth = vi.hoisted(() => ({
   signInWithPassword: vi.fn(),
+  verifyOtp: vi.fn(),
+  updateUser: vi.fn(),
   setSession: vi.fn(),
   resetPasswordForEmail: vi.fn(),
   getSession: vi.fn(),
@@ -53,6 +55,34 @@ describe("authentication screens", () => {
     render(<ResetPasswordScreen unavailable={false} hasSession={false}/>);
     expect(screen.getByText("This reset link is invalid")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toContain("expired or invalid");
+  });
+
+  it("activates a new Institution Admin only after code validation, email OTP and password setup", async () => {
+    window.history.replaceState({}, "", "/activate-admin?activation=123e4567-e89b-42d3-a456-426614174000");
+    auth.invoke.mockImplementation(async (name:string, options:any) => {
+      if (name === "admin-activation-otp") return { data: { status: "otp_sent" }, error: null };
+      if (name === "admin-activation" && options.body.action === "context") return { data: { institutionName: "Ethical Learner", needsPasswordSetup: true }, error: null };
+      if (name === "admin-activation" && options.body.action === "activate") return { data: { status: "activated", loginId: "EL-ABCDEF123456" }, error: null };
+      return { data: null, error: { message: "unexpected call" } };
+    });
+    auth.verifyOtp.mockResolvedValue({ data: { user: { id: "admin-1", email: "admin@example.test" } }, error: null });
+    auth.updateUser.mockResolvedValue({ data: { user: { id: "admin-1" } }, error: null });
+    render(<AdminActivationScreen unavailable={false}/>);
+    fireEvent.change(screen.getByLabelText("Verified email address"), { target: { value: "admin@example.test" } });
+    fireEvent.change(screen.getByLabelText("One-time activation code"), { target: { value: "ELACT-0123456789ABCDEF0123456789ABCDEF" } });
+    fireEvent.click(screen.getByRole("button", { name: /send email verification code/i }));
+    expect(await screen.findByText(/six-digit verification code has been sent/i)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Email verification code"), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: /verify email/i }));
+    expect(await screen.findByRole("heading", { name: "Create your password" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Create password"), { target: { value: "StrongPassword123" } });
+    fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "StrongPassword123" } });
+    fireEvent.click(screen.getByRole("button", { name: /save password/i }));
+    expect(await screen.findByRole("heading", { name: "Complete activation" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /activate institution admin access/i }));
+    expect(await screen.findByText("EL-ABCDEF123456")).toBeTruthy();
+    expect(auth.verifyOtp).toHaveBeenCalledWith({ email: "admin@example.test", token: "123456", type: "email" });
+    expect(auth.updateUser).toHaveBeenCalledWith({ password: "StrongPassword123" });
   });
 
   it("rejects a restored session that fails server-side getUser validation", async () => {
