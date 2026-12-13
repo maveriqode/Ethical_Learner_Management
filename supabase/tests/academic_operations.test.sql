@@ -1,6 +1,6 @@
 BEGIN;
 RESET ROLE;
-SELECT plan(39);
+SELECT plan(63);
 
 SELECT has_table('public','admission_enquiries','admission_enquiries table exists');
 SELECT has_table('public','admission_applications','admission_applications table exists');
@@ -49,6 +49,32 @@ SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='attendance_records_scope
 SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='assessment_submissions_scope_guard' AND NOT tgisinternal),'assessment submissions require own enrolled learner and server timestamp');
 
 SELECT ok(position('accepted_verified_student_invitation_required' in pg_get_functiondef('public.convert_approved_admission_application(uuid,uuid)'::regprocedure))>0,'admission conversion requires accepted branch-scoped student invitation');
+
+
+SELECT has_table('public','guardian_relationships','guardian relationship table exists');
+SELECT has_table('public','guardian_consent_records','guardian consent table exists');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.guardian_relationships'::regclass),'guardian relationships has RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.guardian_consent_records'::regclass),'guardian consent records has RLS');
+SELECT ok((SELECT count(*)>0 FROM pg_policies WHERE schemaname='public' AND tablename='guardian_relationships'),'guardian relationships has scoped policies');
+SELECT ok((SELECT count(*)>0 FROM pg_policies WHERE schemaname='public' AND tablename='guardian_consent_records'),'guardian consent records has scoped policies');
+SELECT ok(has_function_privilege('authenticated','public.create_guardian_relationship(uuid,text,text,text,text,text,text)','EXECUTE'),'authenticated can invoke guarded relationship creation');
+SELECT ok(has_function_privilege('authenticated','public.verify_guardian_relationship(uuid,text)','EXECUTE'),'authenticated can invoke guarded relationship verification');
+SELECT ok(has_function_privilege('authenticated','public.record_guardian_consent(uuid,text,text,text,text,text,timestamptz)','EXECUTE'),'authenticated can invoke guarded consent recording');
+SELECT ok(has_function_privilege('authenticated','public.withdraw_guardian_consent(uuid)','EXECUTE'),'authenticated can invoke guarded consent withdrawal');
+SELECT ok(NOT has_table_privilege('authenticated','public.guardian_relationships','INSERT'),'guardian relationship direct insert is revoked');
+SELECT ok(NOT has_table_privilege('authenticated','public.guardian_relationships','UPDATE'),'guardian relationship direct update is revoked');
+SELECT ok(NOT has_table_privilege('authenticated','public.guardian_relationships','DELETE'),'guardian relationship direct delete is revoked');
+SELECT ok(NOT has_table_privilege('authenticated','public.guardian_consent_records','INSERT'),'guardian consent direct insert is revoked');
+SELECT ok(NOT has_table_privilege('authenticated','public.guardian_consent_records','UPDATE'),'guardian consent direct update is revoked');
+SELECT ok(NOT has_table_privilege('authenticated','public.guardian_consent_records','DELETE'),'guardian consent direct delete is revoked');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='public.create_guardian_relationship(uuid,text,text,text,text,text,text)'::regprocedure),'relationship creation uses security definer');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='public.verify_guardian_relationship(uuid,text)'::regprocedure),'relationship verification uses security definer');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='public.record_guardian_consent(uuid,text,text,text,text,text,timestamptz)'::regprocedure),'consent recording uses security definer');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='public.withdraw_guardian_consent(uuid)'::regprocedure),'consent withdrawal uses security definer');
+SELECT ok(NOT has_function_privilege('anon','public.create_guardian_relationship(uuid,text,text,text,text,text,text)','EXECUTE'),'anonymous cannot create guardian relationships');
+SELECT ok(NOT has_function_privilege('anon','public.verify_guardian_relationship(uuid,text)','EXECUTE'),'anonymous cannot verify guardian relationships');
+SELECT ok(NOT has_function_privilege('anon','public.record_guardian_consent(uuid,text,text,text,text,text,timestamptz)','EXECUTE'),'anonymous cannot record guardian consent');
+SELECT ok(NOT has_function_privilege('anon','public.withdraw_guardian_consent(uuid)','EXECUTE'),'anonymous cannot withdraw guardian consent');
 
 SELECT * FROM finish();
 ROLLBACK;
