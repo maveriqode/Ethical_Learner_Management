@@ -10,7 +10,7 @@ type Props = { module: ModuleName; user: User; access: AccessContext | null; onB
 
 export default function AcademicOperations({ module, user, access, onBack }: Props) {
   const scopes = useMemo(() => (access?.memberships ?? []).filter(m => m.membershipStatus === "active")
-    .flatMap(m => m.branches.filter(b => b.status === "active").map(b => ({ institutionId: m.institutionId, branchId: b.branchId })))
+    .flatMap(m => m.branches.filter(b => b.status === "active" && m.roles.some(r => r.status === "active" && (r.scope === "institution" || (r.scope === "branch" && r.branchId === b.branchId)))).map(b => ({ institutionId: m.institutionId, branchId: b.branchId })))
     .filter((scope, index, all) => all.findIndex(x => x.institutionId === scope.institutionId && x.branchId === scope.branchId) === index), [access]);
   const [scopeKey, setScopeKey] = useState("");
   const scope = scopes.find(s => `${s.institutionId}:${s.branchId}` === scopeKey) ?? scopes[0];
@@ -142,13 +142,19 @@ export default function AcademicOperations({ module, user, access, onBack }: Pro
     finally { setSaving(false); }
   }
 
-  const canManageAdmissions = Boolean(scope&&access?.memberships.some(m=>m.institutionId===scope.institutionId&&m.membershipStatus==="active"&&m.roles.some(r=>["admin","admissions"].includes(r.role)&&r.status==="active")));
-  const canManageCourses = Boolean(scope&&access?.memberships.some(m=>m.institutionId===scope.institutionId&&m.membershipStatus==="active"&&m.roles.some(r=>r.role==="admin"&&r.status==="active")));
+  const hasScopedRole = (roles: string[]) => Boolean(scope && access?.memberships.some(m =>
+    m.institutionId === scope.institutionId &&
+    m.membershipStatus === "active" &&
+    m.roles.some(r => roles.includes(r.role) && r.status === "active" &&
+      (r.scope === "institution" || (r.scope === "branch" && r.branchId === scope.branchId)))
+  ));
+  const canManageAdmissions = hasScopedRole(["admin", "admissions"]);
+  const canManageCourses = hasScopedRole(["admin"]);
   const canCreate = module === "Admissions" && canManageAdmissions || module === "Courses & batches" && canManageCourses;
   const canCreateBatch = module==="Courses & batches"&&canManageAdmissions;
   const canManageMentors = canManageCourses;
   const canCreateAttendanceSession = canManageAdmissions;
-  const canMarkAttendance = Boolean(scope&&access?.memberships.some(m=>m.institutionId===scope.institutionId&&m.membershipStatus==="active"&&m.roles.some(r=>["admin","admissions","mentor"].includes(r.role)&&r.status==="active")));
+  const canMarkAttendance = hasScopedRole(["admin", "admissions", "mentor"]);
   async function loadAttendanceRoster(sessionId:string){
     if(!scope||!sessionId){setAttendanceRoster([]);return;}
     setError("");
