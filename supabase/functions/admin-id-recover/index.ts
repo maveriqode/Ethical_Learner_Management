@@ -13,21 +13,22 @@ export default {
     const loginId = typeof body.loginId === "string" ? body.loginId.trim().toUpperCase() : ""
     if (!/^EL-[A-F0-9]{12}$/.test(loginId)) return response({ error: "invalid_request" }, 400)
 
+    const configuredOrigin = Deno.env.get("APP_ORIGIN")
+    let origin: URL | null = null
+    try { origin = new URL(configuredOrigin ?? "") } catch { /* keep the generic response */ }
+    if (origin && (origin.pathname !== "/" || origin.search || origin.hash
+      || (origin.protocol !== "https:" && origin.hostname !== "localhost" && origin.hostname !== "127.0.0.1"))) {
+      origin = null
+    }
+
     const { data: email, error: lookupError } = await ctx.supabaseAdmin.rpc(
       "resolve_login_email", { p_login_id: loginId },
     )
-    // Do not disclose whether the ID exists or reveal its recovery address.
-    if (!lookupError && typeof email === "string" && email) {
-      const configuredOrigin = Deno.env.get("APP_ORIGIN")
-      let origin: URL
-      try { origin = new URL(configuredOrigin ?? "") } catch { return response({ error: "recovery_unavailable" }, 503) }
-      if (origin.pathname !== "/" || origin.search || origin.hash
-        || (origin.protocol !== "https:" && origin.hostname !== "localhost" && origin.hostname !== "127.0.0.1")) {
-        return response({ error: "recovery_unavailable" }, 503)
-      }
+    // Always return the same success shape for syntactically valid IDs. This
+    // prevents account enumeration even if Auth email delivery is unavailable.
+    if (origin && !lookupError && typeof email === "string" && email) {
       const redirectTo = new URL("/reset-password", origin).toString()
-      const { error } = await ctx.supabaseAdmin.auth.resetPasswordForEmail(email, { redirectTo })
-      if (error) return response({ error: "recovery_unavailable" }, 503)
+      await ctx.supabaseAdmin.auth.resetPasswordForEmail(email, { redirectTo })
     }
 
     return response({ accepted: true })
