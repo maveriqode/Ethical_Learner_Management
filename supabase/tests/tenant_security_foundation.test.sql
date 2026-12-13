@@ -1,5 +1,5 @@
 begin;
-select plan(59);
+select plan(62);
 
 -- Synthetic identities only. These fixtures live in the disposable local DB and roll back.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -17,7 +17,8 @@ values
  ('80000000-0000-4000-8000-000000000001','authenticated','authenticated','expired@example.test','',now(),'{}','{}',now(),now()),
  ('10000000-0000-4000-8000-000000000008','authenticated','authenticated','unassigned-mentor@example.test','',now(),'{}','{}',now(),now()),
  ('10000000-0000-4000-8000-000000000009','authenticated','authenticated','admin-a2@example.test','',now(),'{}','{}',now(),now()),
- ('10000000-0000-4000-8000-000000000010','authenticated','authenticated','existing-account@example.test','',now(),'{}','{}',now(),now());
+ ('10000000-0000-4000-8000-000000000010','authenticated','authenticated','existing-account@example.test','',now(),'{}','{}',now(),now()),
+ ('50000000-0000-4000-8000-000000000001','authenticated','authenticated','platform-admin@example.test','',now(),'{}','{}',now(),now());
 
 insert into public.institutions (id,slug,display_name) values
  ('aaaaaaaa-0000-4000-8000-000000000001','tenant-a','Tenant A'),
@@ -53,6 +54,8 @@ insert into public.role_assignments (user_id,role,scope_type,institution_id,bran
  ('10000000-0000-4000-8000-000000000008','mentor','branch','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-1000-4000-8000-000000000007');
 insert into public.role_assignments (user_id,role,scope_type,institution_id,branch_id,institution_membership_id) values
  ('10000000-0000-4000-8000-000000000002','mentor','branch','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-1000-4000-8000-000000000002');
+insert into public.role_assignments (user_id,role,scope_type) values
+ ('50000000-0000-4000-8000-000000000001','super_admin','platform');
 insert into public.student_profiles (id,institution_id,branch_id,user_id,display_name) values
  ('aaaaaaaa-2000-4000-8000-000000000003','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000003','Student A'),
  ('aaaaaaaa-2000-4000-8000-000000000004','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000004','Student B');
@@ -124,6 +127,12 @@ select is((select count(*)::int from public.institutions),1,'finance actor is te
 select set_config('request.jwt.claims','{"sub":"40000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select is((select count(*)::int from public.institutions),0,'authenticated user without membership sees no tenant rows');
 select is((select count(*)::int from public.role_assignments),0,'user-editable role metadata cannot grant application roles');
+
+select set_config('request.jwt.claims','{"sub":"50000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select is((select count(*)::int from public.institutions),2,'platform super administrator sees the institution directory');
+select is((select count(*)::int from public.branches),3,'platform super administrator sees the branch directory');
+select is(jsonb_array_length(public.get_current_access_context()->'platformRoles'),1,'access context returns platform-scoped roles');
+
 
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select throws_ok(
