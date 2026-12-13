@@ -31,6 +31,7 @@ for (const handler of handlers) {
   } else if (handler.name === "staging-user-provision") {
     assert.ok(source.includes('STAGING_PROJECT = "nqautevgnztparltgcup"'), "staging account provisioning must be pinned to the staging project");
     assert.ok(source.includes('ctx.supabase.rpc("provision_staging_user"'), "role assignment must use caller-context authorization");
+    assert.ok(source.includes('ctx.supabase.rpc("authorize_staging_user_creation"'), "Auth user creation must be authorized before the privileged Auth API call");
     assert.ok(source.includes('action === "activate"'), "role assignment must wait for the manual email-confirmation step");
     assert.ok(source.includes("email_confirm: false"), "staging accounts must remain unconfirmed until an operator verifies email ownership");
     assert.ok(source.includes("updateUserById"), "temporary password reset must use the server-side Auth admin client");
