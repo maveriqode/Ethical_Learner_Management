@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(10);
+SELECT plan(14);
 
 SELECT ok(
   has_function_privilege('authenticated','public.authorize_staging_user_creation(uuid,uuid,public.app_role,text)','EXECUTE'),
@@ -42,6 +42,24 @@ SELECT ok(
     'public.provision_staging_user(uuid,uuid,uuid,public.app_role,text)'::regprocedure
   )) > 0,
   'role provisioning is cryptographically scoped to the staging JWT issuer'
+);
+
+
+SELECT ok(
+  has_function_privilege('authenticated','public.find_staging_auth_user_by_email(text)','EXECUTE'),
+  'authenticated Super Admin sessions may resolve verified staging identities'
+);
+SELECT ok(
+  NOT has_function_privilege('anon','public.find_staging_auth_user_by_email(text)','EXECUTE'),
+  'anonymous callers cannot resolve existing Auth identities'
+);
+SELECT ok(
+  has_function_privilege('authenticated','public.authorize_staging_user_attachment(uuid,uuid,uuid,public.app_role,text)','EXECUTE'),
+  'authenticated callers may request guarded existing-account attachment'
+);
+SELECT ok(
+  NOT has_function_privilege('anon','public.authorize_staging_user_attachment(uuid,uuid,uuid,public.app_role,text)','EXECUTE'),
+  'anonymous callers cannot authorize existing-account attachment'
 );
 
 SELECT * FROM finish();
