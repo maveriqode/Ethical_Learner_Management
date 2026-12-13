@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(35);
+SELECT plan(38);
 
 SELECT has_table('public','admission_enquiries');
 SELECT has_table('public','admission_applications');
@@ -42,6 +42,10 @@ SELECT ok((SELECT pg_get_constraintdef(oid) LIKE '%student%' FROM pg_constraint 
 SELECT ok((SELECT pg_get_constraintdef(oid) LIKE '%student%' FROM pg_constraint WHERE conrelid='public.invitations'::regclass AND conname='invitations_student_branch_scope_check'),'student invitations require branch scope');
 
 SELECT ok((SELECT count(*)=1 FROM pg_trigger WHERE tgname='admission_application_review_guard' AND (tgtype & 2)=2 AND NOT tgisinternal),'admission review guard also protects inserts');
+
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='enrollments_student_branch_guard' AND NOT tgisinternal),'enrollment student profile must match its branch');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='attendance_records_scope_guard' AND NOT tgisinternal),'attendance requires an enrolled learner in the matching open session');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='assessment_submissions_scope_guard' AND NOT tgisinternal),'assessment submissions require own enrolled learner and server timestamp');
 
 SELECT * FROM finish();
 ROLLBACK;
