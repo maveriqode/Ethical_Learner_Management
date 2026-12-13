@@ -231,3 +231,47 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
  .platform-user-management .access-form .academic-help,.platform-user-management .access-form>.access-submit{grid-column:auto}
  .platform-user-management .access-title-row{align-items:flex-start}
 }
+
+
+/* Institution access management — refreshed workspace UI */
+.access-page{width:100%;max-width:1480px;margin:0 auto;padding:34px clamp(20px,3vw,48px) 44px;color:#202b40}
+.access-head{margin-bottom:22px}
+.access-back{font-size:12px;padding:4px 0 20px;color:#778398;cursor:pointer}
+.access-title-row{align-items:flex-end;gap:24px}
+.access-title-row .eyebrow{font-size:10px;letter-spacing:.16em;font-weight:800;color:#7669d8;margin:0 0 9px}
+.access-title-row h1{font-size:clamp(30px,3vw,38px);line-height:1.1;margin:0 0 9px;color:#18243a}
+.access-title-row p:not(.eyebrow){font-size:14px;line-height:1.55;color:#778398}
+.access-title-row>button,.access-title-row>a{font-size:12px;padding:11px 15px;border-radius:10px;white-space:nowrap;box-shadow:0 2px 8px #1b2b4410}
+.access-scope{min-height:64px;padding:14px 18px;border-radius:13px;margin:20px 0 18px;font-size:13px;gap:12px}
+.access-scope>svg{width:20px;height:20px}
+.access-scope label{font-size:12px}
+.access-scope select{min-width:220px;max-width:340px;min-height:38px;padding:8px 12px;font-size:12px;border-radius:8px}
+.access-scope span{font-size:11px}
+.access-alert{padding:13px 16px;border-radius:11px;font-size:12px;line-height:1.5;margin:12px 0}
+.access-columns{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:18px 0 4px}
+.access-card{border:1px solid #e7ebf2;border-radius:16px;padding:22px 24px;margin:0 0 18px;box-shadow:0 5px 18px #1b2b4408}
+.access-card-heading h2{font-size:16px;color:#253149;margin:0 0 5px}
+.access-card-heading p{font-size:11px;color:#8390a3;line-height:1.55}
+.access-card-icon{width:42px;height:42px;border-radius:12px}
+.access-form{gap:14px;margin-top:20px}
+.access-form label{font-size:12px;gap:7px;color:#4d5a70}
+.access-form input,.access-form select{min-height:44px;border:1px solid #dfe5ee;border-radius:9px;padding:0 13px;font-size:12px;color:#29364d}
+.access-submit{min-height:45px;border-radius:10px;font-size:12px;margin-top:5px;cursor:pointer;box-shadow:0 5px 12px #6255d922}
+.access-submit:hover:not(:disabled){background:#5145c5}
+.access-wide{margin-top:18px}
+.access-table-wrap{margin-top:18px}
+.access-table{min-width:720px}
+.access-table th{padding:13px 12px;font-size:10px;letter-spacing:.1em;color:#8994a5}
+.access-table td{padding:15px 12px;font-size:12px;color:#46536a}
+.access-table td small{font-size:10px;color:#929daf}
+.status-pill{font-size:10px;padding:6px 10px;font-weight:700}
+.access-empty{font-size:12px;padding:22px 4px;color:#8a96a8}
+.approval-list{margin-top:16px}
+.approval-row{padding:17px 4px}
+.approval-row strong{font-size:12px}
+.approval-row span{font-size:10px}
+.approval-actions button{padding:9px 12px;font-size:11px;border-radius:9px;cursor:pointer}
+.access-loading{font-size:12px;padding:36px}
+.platform-user-management .access-page{max-width:1480px}
+@media(max-width:900px){.access-page{padding:24px 18px 36px}.access-columns{grid-template-columns:1fr}.access-title-row{align-items:flex-start}.access-scope span{width:100%;margin-left:32px}}
+@media(max-width:560px){.access-title-row{flex-direction:column;align-items:stretch}.access-title-row>button,.access-title-row>a{align-self:flex-start}.access-scope select{width:100%;max-width:none}.access-card{padding:18px}.approval-row{align-items:flex-start;flex-direction:column}.approval-actions{width:100%}}
