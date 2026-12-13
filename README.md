@@ -32,6 +32,7 @@ Authorized administrators create staff and learner accounts directly from **User
 - Institution Admin can create Admissions, Finance, Teacher/Mentor and Student accounts only within their own institution. They cannot create another Institution Admin.
 - The system generates a Login ID and a temporary password. No invitation or password email is sent.
 - The new user must sign in with those credentials and immediately set a new password before institution membership and role access are activated.
+- A previously revoked first Institution Admin membership can be restored only through a fresh activation code; the revoked membership and matching role assignment are reactivated in place and audited. Suspended or otherwise inconsistent access states require platform review.
 - Temporary passwords are shown once to the administrator and are not stored in application tables or sent by email.
 - Mentor and Student accounts require a valid active branch.
 
