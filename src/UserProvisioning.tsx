@@ -9,10 +9,9 @@ type Branch={id:string;institution_id:string;display_name:string;status:string};
 type ManagedUser={user_id:string;display_name:string|null;login_id:string|null;role:AppRole;scope_type:string;branch_id:string|null;role_status:string;membership_status:string;created_at:string};
 type ProvisionRole=Extract<AppRole,"admin"|"admissions"|"finance"|"mentor"|"student">;
 type Credentials={loginId:string;password:string;displayName:string;role:string};
-type PendingAccount={userId:string;institutionId:string;branchId:string|null;role:ProvisionRole;displayName:string};
 const roleNames:Record<string,string>={admin:"Institution Admin",admissions:"Staff · Admissions",finance:"Staff · Finance",mentor:"Teacher / Mentor",student:"Student"};
 const roleLabel=(role:string)=>roleNames[role]??role;
-const safeError=(message:string)=>message.includes("account_already_exists")?"This email already has an Auth account. Use the verified existing-account attachment action.":message.includes("verified_existing_account_required")?"No confirmed Auth account was found for this exact email. Verify the address and try again.":message.includes("existing_account_attachment_not_authorized")?"Only an authorized Super Admin can attach this existing account to an active institution.":message.includes("staging_workflow_disabled")?"Temporary account provisioning is disabled outside the staging project.":message.includes("not_authorized")?"Your account does not have permission to manage users in this institution.": "The account operation could not be completed. Check your permissions and try again.";
+const safeError=(message:string)=>message.includes("account_already_exists")?"This email already has an account. Use a different account email or the authorized existing-account workflow.":message.includes("existing_account_attachment_not_authorized")?"Only an authorized Super Admin can attach this existing account to an active institution.":message.includes("staging_workflow_disabled")?"Direct temporary-password provisioning is disabled outside the staging project.":message.includes("not_authorized")?"Your account does not have permission to manage users in this institution.": "The account operation could not be completed. Check your permissions and try again.";
 
 export default function UserProvisioning({user,access,onBack}:{user:User;access:AccessContext|null;onBack:()=>void}){
   const isSuperAdmin=Boolean(access?.platformRoles?.some(r=>r.role==="super_admin"&&r.status==="active"));
@@ -26,7 +25,6 @@ export default function UserProvisioning({user,access,onBack}:{user:User;access:
   const [role,setRole]=useState<ProvisionRole>("student");
   const [branchId,setBranchId]=useState("");
   const [credentials,setCredentials]=useState<Credentials|null>(null);
-  const [pendingAccount,setPendingAccount]=useState<PendingAccount|null>(null);
   const [busy,setBusy]=useState(false);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
@@ -68,17 +66,16 @@ export default function UserProvisioning({user,access,onBack}:{user:User;access:
   const needsBranch=role==="mentor"||role==="student";
   const branchAllowed=role!=="admin";
   async function createAccount(event:FormEvent){
-    event.preventDefault();setBusy(true);setError("");setNotice("");setCredentials(null);setPendingAccount(null);
+    event.preventDefault();setBusy(true);setError("");setNotice("");setCredentials(null);
     try{
       const cleanName=displayName.trim();
       const selectedBranch=branchAllowed?(branchId||null):null;
       const {data,error:invokeError}=await getSupabaseClient().functions.invoke("staging-user-provision",{
         body:{action:"create",institutionId,branchId:selectedBranch,role,email:email.trim().toLowerCase(),displayName:cleanName}
       });
-      if(invokeError||!data?.userId||!data?.temporaryPassword)throw new Error(data?.error??invokeError?.message??"account_creation_failed");
-      setCredentials({loginId:"Pending email confirmation",password:data.temporaryPassword,displayName:cleanName,role:roleLabel(role)});
-      setPendingAccount({userId:data.userId,institutionId,branchId:selectedBranch,role,displayName:cleanName});
-      setNotice("Auth account created but not activated. Confirm the email address manually in Supabase Auth → Users, then finalize this account below.");
+      if(invokeError||!data?.loginId||!data?.temporaryPassword)throw new Error(data?.error??invokeError?.message??"account_creation_failed");
+      setCredentials({loginId:data.loginId,password:data.temporaryPassword,displayName:cleanName,role:roleLabel(role)});
+      setNotice("Account created. Share the Login ID and temporary password privately. The user must change the password on first sign-in before institution access is activated.");
       setDisplayName("");setEmail("");setBranchId("");
     }catch(cause){setError(safeError(cause instanceof Error?cause.message:"account_creation_failed"));}
     finally{setBusy(false);}
@@ -99,23 +96,6 @@ export default function UserProvisioning({user,access,onBack}:{user:User;access:
       await loadScope(institutionId);
     }catch(cause){setError(safeError(cause instanceof Error?cause.message:"existing_account_attachment_failed"));}
     finally{setBusy(false);}
-  }
-  async function finalizeAccount(){
-    if(!pendingAccount)return;
-    setBusy(true);setError("");setNotice("");
-    try{
-      const {data,error:invokeError}=await getSupabaseClient().functions.invoke("staging-user-provision",{
-        body:{action:"activate",...pendingAccount}
-      });
-      if(invokeError||!data?.loginId)throw new Error(data?.error??invokeError?.message??"account_activation_failed");
-      setCredentials(current=>current?{...current,loginId:data.loginId}:null);
-      setPendingAccount(null);
-      setNotice("Account activated. The user can now sign in with the generated Login ID and temporary password.");
-      await loadScope(institutionId);
-    }catch(cause){
-      const message=cause instanceof Error?cause.message:"account_activation_failed";
-      setError(message.includes("email_confirmation_required")?"Email is not confirmed yet. Confirm the correct address in Supabase Auth → Users, then retry.":safeError(message));
-    }finally{setBusy(false);}
   }
   async function resetPassword(account:ManagedUser){
     setBusy(true);setError("");setNotice("");setCredentials(null);
@@ -152,9 +132,9 @@ export default function UserProvisioning({user,access,onBack}:{user:User;access:
       <div className="access-page platform-user-management">
     <div className="access-head">
       <button className="access-back" onClick={onBack}><ArrowLeft size={15}/> Back to dashboard</button>
-      <div className="access-title-row"><div><p className="eyebrow">USER & ACCESS MANAGEMENT</p><h1>Manage accounts</h1><p>Create role-based logins and manage temporary staging credentials.</p></div><button className="access-refresh" onClick={()=>void reload()} disabled={loading}><RefreshCw size={15}/> Refresh</button></div>
+      <div className="access-title-row"><div><p className="eyebrow">USER & ACCESS MANAGEMENT</p><h1>Manage accounts</h1><p>Create role-based logins and issue one-time temporary passwords.</p></div><button className="access-refresh" onClick={()=>void reload()} disabled={loading}><RefreshCw size={15}/> Refresh</button></div>
     </div>
-    <div className="access-alert"><ShieldCheck size={16}/> STAGING ONLY — Email delivery is paused. Accounts are manually provisioned with confirmed Auth email and one-time temporary passwords for this demo. Do not use this workflow in production.</div>
+    <div className="access-alert"><ShieldCheck size={16}/> STAGING ONLY — Direct accounts use one-time temporary passwords. No invitation or email verification is sent. Users must change the password on first sign-in before access is activated.</div>
     {error&&<div className="access-alert access-alert-error" role="alert">{error}</div>}
     {notice&&<div className="access-alert" role="status">{notice}</div>}
     {!institutions.length&&!loading&&<section className="access-card"><h2>No institution access</h2><p>Only Super Admins and active Institution Admins can provision accounts.</p></section>}
@@ -164,7 +144,7 @@ export default function UserProvisioning({user,access,onBack}:{user:User;access:
         <div className="access-card-heading"><div><span className="access-card-icon"><Plus size={17}/></span><div><h2>Create a user account</h2><p>Unique login ID and random temporary password are generated automatically.</p></div></div></div>
         <form className="access-form" onSubmit={createAccount}>
           <label>Full name<input value={displayName} onChange={e=>setDisplayName(e.target.value)} required minLength={2} maxLength={120} placeholder="Enter user's full name"/></label>
-          <label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required maxLength={254} placeholder="user@institution.edu"/></label>
+          <label>Account email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required maxLength={254} placeholder="user@institution.edu"/><small>No invitation or verification email is sent. This address is retained for account identity and recovery.</small></label>
           <label>Role<select value={role} onChange={e=>{setRole(e.target.value as ProvisionRole);setBranchId("");}}>{allowedRoles.map(r=><option key={r} value={r}>{roleLabel(r)}</option>)}</select></label>
           <label>Branch{needsBranch?" · required":" · optional"}<select disabled={!branchAllowed} value={branchId} onChange={e=>setBranchId(e.target.value)} required={needsBranch}><option value=""> {needsBranch?"Select branch":"Institution-wide access"} </option>{branches.map(b=><option key={b.id} value={b.id}>{b.display_name}</option>)}</select></label>
           <div className="academic-help">Institution Admin accounts can only be created by Super Admin. Institution Admins can create admissions staff, finance staff, teachers/mentors and students inside their own institution.</div>
@@ -178,8 +158,7 @@ export default function UserProvisioning({user,access,onBack}:{user:User;access:
           <label>Login ID<div style={{display:"flex",gap:8}}><input readOnly value={credentials.loginId}/><button type="button" className="access-refresh" onClick={()=>void copy(credentials.loginId,"Login ID")}><Copy size={15}/> Copy</button></div></label>
           {credentials.password?<label>Temporary password<div style={{display:"flex",gap:8}}><input readOnly value={credentials.password}/><button type="button" className="access-refresh" onClick={()=>void copy(credentials.password,"Temporary password")}><Copy size={15}/> Copy</button></div></label>:<p className="academic-help">Existing password unchanged. The account owner should use their current password.</p>}
         </div>
-        {pendingAccount&&<div className="academic-help">Step 1: verify the email address with the account owner. Step 2: in Supabase Dashboard → Authentication → Users, open this pending user and confirm the email. Step 3: return here and finalize activation. No email is sent by this temporary staging workflow.<button type="button" className="access-submit" style={{marginTop:12}} disabled={busy} onClick={()=>void finalizeAccount()}>{busy?<LoaderCircle className="spin" size={16}/>:<ShieldCheck size={16}/>} Finalize after email confirmation</button></div>}
-        {!pendingAccount&&<p className="academic-help">Ask the user to sign in with this ID and temporary password, then change the password immediately. Credentials are not stored in the application database or sent by email.</p>}
+        <p className="academic-help">The account has no active institution permissions yet. On first sign-in, the user must choose a new password; the system activates the assigned role only after that password is saved. Credentials are shown once and are not emailed.</p>
       </section>}
       <section className="access-card access-wide">
         <div className="access-card-heading"><div><span className="access-card-icon access-icon-blue"><Users size={17}/></span><div><h2>Institution users</h2><p>{accounts.length} role assignments · Login IDs are safe to display; email addresses are not exposed here.</p></div></div></div>
