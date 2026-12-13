@@ -41,6 +41,10 @@ Legend: **Own** = self-only; **Assigned** = assigned batch or explicit scope; **
 | Audit logs | Restricted audited reader | Scoped read only | — | Finance audit subset if assigned | — | — |
 | Storage files | Same scope as parent; break-glass logged | Same scope as parent | Application file scope | Finance file scope | Assigned-batch submissions only | Own files and permitted shared course material |
 
+## Student onboarding implementation note
+
+Student role invitations are branch-only and created by an institution administrator. The invitee must accept through the identity-verified invitation flow. An approved admission application can then be converted by authorized admissions/admin staff into a linked student profile and batch enrollment. This does not replace parent/guardian consent, child privacy review, or a self-service application journey.
+
 ## Workflow and separation-of-duties rules
 
 - **Admissions:** intake staff can create/update draft applications. A reviewer with assigned scope decides. The applicant cannot approve. Conversion to a student profile and enrollment is a trusted transaction; preserve the application record and link it.
