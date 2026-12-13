@@ -26,7 +26,9 @@ export default function MentorPortal({user,logout}:Props){
         const db=getSupabaseClient();
         const a=await db.from("mentor_assignments").select("id,batch_id,institution_id,branch_id,status,starts_at,ends_at").eq("mentor_user_id",user.id).eq("status","active").order("starts_at",{ascending:false});
         if(a.error)throw a.error;
-        const ids=(a.data??[]).map(x=>x.batch_id);
+        const now=Date.now();
+        const currentAssignments=(a.data??[]).filter(x=>Date.parse(x.starts_at)<=now&&(!x.ends_at||Date.parse(x.ends_at)>now));
+        const ids=currentAssignments.map(x=>x.batch_id);
         if(!ids.length){if(active){setAssignments([]);setBatches([]);setSessions([]);setClasses([]);setAssessments([]);setSubmissions([]);}return;}
         const [b,s,l,as,sub]=await Promise.all([
           db.from("batches").select("id,code,display_name,status,branch_id").in("id",ids),
@@ -36,7 +38,7 @@ export default function MentorPortal({user,logout}:Props){
           db.from("assessment_submissions").select("id,assessment_id,student_profile_id,status,submitted_at,marks_awarded").in("branch_id",Array.from(new Set((a.data??[]).map(x=>x.branch_id)))).order("submitted_at",{ascending:false}).limit(50)
         ]);
         const fail=[b,s,l,as,sub].find(x=>x.error);if(fail?.error)throw fail.error;
-        if(active){setAssignments(a.data??[]);setBatches((b.data??[]) as Row[]);setSessions((s.data??[]) as Row[]);setClasses((l.data??[]) as Row[]);setAssessments((as.data??[]) as Row[]);setSubmissions((sub.data??[]) as Row[]);}
+        if(active){setAssignments(currentAssignments);setBatches((b.data??[]) as Row[]);setSessions((s.data??[]) as Row[]);setClasses((l.data??[]) as Row[]);setAssessments((as.data??[]) as Row[]);setSubmissions((sub.data??[]) as Row[]);}
       }catch(cause){if(active)setError(cause instanceof Error?cause.message:"Could not load mentor workspace.");}
       finally{if(active)setLoading(false);}
     }
