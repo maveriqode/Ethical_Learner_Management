@@ -55,7 +55,7 @@ insert into public.role_assignments (user_id,role,scope_type,institution_id,bran
 insert into public.role_assignments (user_id,role,scope_type,institution_id,branch_id,institution_membership_id) values
  ('10000000-0000-4000-8000-000000000002','mentor','branch','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-1000-4000-8000-000000000002');
 insert into public.role_assignments (user_id,role,scope_type) values
- ('50000000-0000-4000-8000-000000000001','super_admin','platform');
+ ('40000000-0000-4000-8000-000000000001','super_admin','platform');
 insert into public.student_profiles (id,institution_id,branch_id,user_id,display_name) values
  ('aaaaaaaa-2000-4000-8000-000000000003','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000003','Student A'),
  ('aaaaaaaa-2000-4000-8000-000000000004','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000004','Student B');
