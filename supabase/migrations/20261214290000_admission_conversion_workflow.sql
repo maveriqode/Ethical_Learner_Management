@@ -75,8 +75,13 @@ BEGIN
     AND ra.status='active' AND ra.scope_type='branch'
     AND ra.starts_at<=statement_timestamp() AND (ra.ends_at IS NULL OR ra.ends_at>statement_timestamp())
   LIMIT 1;
-  IF v_membership_id IS NULL THEN
-    RAISE EXCEPTION 'active_student_branch_membership_required' USING ERRCODE='42501';
+  IF v_membership_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.invitations i
+    WHERE i.institution_id=v_app.institution_id AND i.branch_id=v_app.branch_id
+      AND i.target_user_id=v_student_user_id AND i.requested_role='student'
+      AND i.scope_type='branch' AND i.status='accepted' AND i.accepted_at IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'accepted_verified_student_invitation_required' USING ERRCODE='42501';
   END IF;
 
   SELECT id INTO v_student_profile_id
