@@ -90,6 +90,7 @@ function FirstLoginPasswordScreen() {
     event.preventDefault();setError("");
     const validation=validatePasswordConfirmation(password,confirmation);
     if(validation){setError(validation);return;}
+    if(password.length<12){setError("Use at least 12 characters for your new password.");return;}
     setBusy(true);
     try {
       const {error:invokeError}=await getSupabaseClient().functions.invoke("complete-first-login",{body:{password}});
