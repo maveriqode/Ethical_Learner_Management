@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(35);
+SELECT plan(37);
 
 SELECT has_table('public','fee_invoices');
 SELECT has_table('public','fee_receipts');
@@ -40,6 +40,9 @@ SELECT ok((SELECT count(*)=1 FROM pg_policies WHERE schemaname='public' AND tabl
 SELECT ok((SELECT count(*)=1 FROM pg_policies WHERE schemaname='public' AND tablename='attendance_records' AND policyname='attendance_records_staff_insert' AND with_check LIKE '%status%'),'attendance inserts require an open session');
 SELECT ok((SELECT count(*)=1 FROM pg_policies WHERE schemaname='public' AND tablename='attendance_records' AND policyname='attendance_records_staff_update' AND qual LIKE '%status%'),'attendance updates are blocked after session lock');
 SELECT ok((SELECT count(*)=1 FROM pg_policies WHERE schemaname='public' AND tablename='assessment_submissions' AND policyname='assessment_submissions_student_insert' AND with_check LIKE '%published%'),'learner submissions require a published assessment window');
+
+SELECT ok((SELECT count(*)=1 FROM pg_trigger WHERE tgname='fee_receipts_balance_guard' AND NOT tgisinternal),'fee receipt overpayment guard is installed');
+SELECT ok((SELECT count(*)=1 FROM pg_trigger WHERE tgname='fee_receipts_audit' AND NOT tgisinternal),'fee receipt audit trigger is installed');
 
 SELECT * FROM finish();
 ROLLBACK;
