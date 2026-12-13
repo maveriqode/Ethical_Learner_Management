@@ -41,7 +41,7 @@ export default function StudentPortal({user,logout}:Props){
           db.from("fee_invoices").select("id,invoice_number,total_minor,currency,status,due_date").eq("student_profile_id",id).order("created_at",{ascending:false}).limit(30),
           db.from("learner_certificates").select("id,certificate_number,title,status,issued_at,expires_at").eq("student_profile_id",id).order("created_at",{ascending:false}).limit(30),
           db.from("user_notifications").select("id,title,body,category,read_at,created_at").eq("recipient_user_id",user.id).order("created_at",{ascending:false}).limit(20),
-          db.rpc("get_my_live_classes")
+          db.rpc("get_my_live_classes",{p_student_profile_id:id})
         ]);
         const failure=[e,a,s,f,c,n,lc].find(x=>x.error);if(failure?.error)throw failure.error;
         const invoiceIds=(f.data??[]).map(x=>x.id);
