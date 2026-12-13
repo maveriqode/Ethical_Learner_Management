@@ -69,7 +69,7 @@ export default {
     }
 
     if (action === "attach-existing") {
-      if (!uuid(body.institutionId) || !uuid(body.userId)
+      if (!uuid(body.institutionId)
         || (body.branchId != null && !uuid(body.branchId))
         || !roles.includes(String(body.role))
         || !email(body.email)
@@ -77,14 +77,20 @@ export default {
         || body.displayName.trim().length > 120) return json({ error: "invalid_request" }, 400)
 
       const normalizedEmail = body.email.trim().toLowerCase()
-      const { data: lookup, error: lookupError } = await ctx.supabaseAdmin.auth.admin.getUserById(body.userId)
+      const { data: targetUserId, error: resolveError } = await ctx.supabase.rpc("find_staging_auth_user_by_email", {
+        p_target_email: normalizedEmail,
+      })
+      if (resolveError || !uuid(targetUserId)) {
+        return json({ error: "verified_existing_account_required" }, 409)
+      }
+      const { data: lookup, error: lookupError } = await ctx.supabaseAdmin.auth.admin.getUserById(targetUserId)
       if (lookupError || !lookup.user?.email_confirmed_at
         || lookup.user.email?.toLowerCase() !== normalizedEmail) {
         return json({ error: "verified_existing_account_required" }, 409)
       }
 
       const { data: authorized, error: authorizationError } = await ctx.supabase.rpc("authorize_staging_user_attachment", {
-        p_user_id: body.userId,
+        p_user_id: targetUserId,
         p_institution_id: body.institutionId,
         p_branch_id: body.branchId ?? null,
         p_role: body.role,
@@ -95,7 +101,7 @@ export default {
       }
 
       const { data: provisioned, error: provisionError } = await ctx.supabase.rpc("provision_staging_user", {
-        p_user_id: body.userId,
+        p_user_id: targetUserId,
         p_institution_id: body.institutionId,
         p_branch_id: body.branchId ?? null,
         p_role: body.role,
