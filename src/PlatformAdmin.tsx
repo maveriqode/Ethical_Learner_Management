@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { AlertTriangle, ArrowUpRight, Building2, CheckCircle2, ChevronRight, Clock3, GitBranch, LayoutDashboard, LoaderCircle, LogOut, Plus, RefreshCw, Search, Settings2, ShieldCheck, Users, X } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Building2, CheckCircle2, ChevronRight, Clock3, GitBranch, LayoutDashboard, LoaderCircle, LogOut, Plus, RefreshCw, Search, ShieldCheck, X } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { getSupabaseClient } from "./lib/supabase";
 
