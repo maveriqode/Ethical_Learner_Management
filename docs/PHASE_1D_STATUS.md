@@ -3,7 +3,7 @@
 ## What is present on this feature branch
 
 ### Authentication and tenant foundation
-- Independent institution/branch workspace, invitation-based onboarding, access management and caller-JWT Edge Function boundaries from the Phase 1B foundation.
+- Independent institution/branch workspace, invitation-based onboarding for staff and branch-scoped students, access management and caller-JWT Edge Function boundaries from the Phase 1B foundation.
 - Role model: super_admin, admin, admissions, finance, mentor, student. Role assignments are server-side and tenant/branch scoped.
 - The original Phase 1B/1C PRs remain separate; this branch is based on the Phase 1B auth foundation.
 
@@ -36,12 +36,13 @@
 - Mentor/admin batch-scoped grading RPC and mentor gradebook feedback UI; grades are audited and bounded by assessment total marks.
 - Admin-only certificate issue/revoke RPCs with audit events; announcement publishing creates idempotent in-app notifications for active branch members.
 - Independent admission application approval/rejection guard; creator cannot approve/reject their own application.
+- Branch-scoped student invitations; after verified acceptance, an approved application can be converted into a student profile and batch enrollment through an audited server-side RPC.
 - Attendance session creation, learner marking and admin/admissions session locking UI; locked sessions reject record writes.
 - Finance manual receipt entry with invoice-row locking, currency/balance validation, automatic invoice status sync and audit event.
 
 ## Still not complete
 
-- Student invitation/provisioning, approved application conversion and enrollment creation; the student portal works for already-provisioned accounts only.
+- Parent/guardian onboarding and consent workflow, self-service application submission and bulk student import; the current student path is admin-invitation plus approved application conversion.
 - Mentor assignment end/revoke UI, bulk assignment management and staff offboarding workflow; secure create/end RPCs and assignment creation UI are present.
 - Full attendance roster loading, bulk marking, corrections, locking workflow and audit UI.
 - Fee plans, discounts, instalments, refund approvals, receipt reversal, reconciliation reports and payment gateway integration.
