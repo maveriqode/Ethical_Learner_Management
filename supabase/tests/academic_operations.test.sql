@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(34);
+SELECT plan(35);
 
 SELECT has_table('public','admission_enquiries');
 SELECT has_table('public','admission_applications');
@@ -40,6 +40,8 @@ SELECT ok((SELECT count(*)=1 FROM pg_trigger WHERE tgname='admission_application
 SELECT ok(has_function_privilege('authenticated','public.convert_approved_admission_application(uuid,uuid)','EXECUTE'),'authenticated may invoke guarded admission conversion RPC');
 SELECT ok((SELECT pg_get_constraintdef(oid) LIKE '%student%' FROM pg_constraint WHERE conrelid='public.invitations'::regclass AND conname='invitations_requested_role_check'),'student is an allowed invitation role');
 SELECT ok((SELECT pg_get_constraintdef(oid) LIKE '%student%' FROM pg_constraint WHERE conrelid='public.invitations'::regclass AND conname='invitations_student_branch_scope_check'),'student invitations require branch scope');
+
+SELECT ok((SELECT count(*)=1 FROM pg_trigger WHERE tgname='admission_application_review_guard' AND (tgtype & 2)=2 AND NOT tgisinternal),'admission review guard also protects inserts');
 
 SELECT * FROM finish();
 ROLLBACK;
