@@ -5,7 +5,7 @@ import { acceptStaffInvitation, getAccessContext, getStaffInvitationStatus, type
 import { getSupabaseClient, isSupabaseConfigured } from "./lib/supabase";
 import { validateEmail, validateLoginPassword, validatePasswordConfirmation } from "./lib/auth-validation";
 
-type Page = "login" | "recover" | "reset-password" | "accept-invitation" | "access" | "app";
+type Page = "login" | "recover" | "reset-password" | "accept-invitation" | "access" | "bootstrap" | "app";
 type AuthRenderState = { user: User; access: AccessContext | null; logout: () => Promise<void>; navigate: (path: string) => void; refreshAccess: () => Promise<void> };
 
 function currentPage(): Page {
@@ -14,6 +14,7 @@ function currentPage(): Page {
   if (path === "/reset-password") return "reset-password";
   if (path === "/accept-invitation") return "accept-invitation";
   if (path === "/access") return "access";
+  if (path === "/bootstrap") return "bootstrap";
   return "app";
 }
 
@@ -103,7 +104,8 @@ export function AuthExperience({ children }: { children: (state: AuthRenderState
   }
   if(!session)return <LoginScreen unavailable={!isSupabaseConfigured}/>;
   if(!accessReady)return <AuthCard><div className="auth-form-wrap auth-loading"><LoaderCircle className="spin"/><p>Checking institution permissions…</p></div></AuthCard>;
-  const hasActiveAccess=Boolean(access?.memberships.some(m=>m.membershipStatus==="active"&&m.roles.some(r=>r.status==="active")));
+  if(page==="bootstrap")return <>{children({user:session.user,access,logout,navigate:go,refreshAccess})}</>;
+  const hasActiveAccess=Boolean(access?.platformRoles.some(r=>r.role==="super_admin"&&r.status==="active")||access?.memberships.some(m=>m.membershipStatus==="active"&&m.roles.some(r=>r.status==="active")));
   if(!hasActiveAccess)return <AccessPending user={session.user} logout={logout}/>;
   if(page==="access")return <>{children({user:session.user,access,logout,navigate:go,refreshAccess})}</>;
   return <>{children({user:session.user,access,logout,navigate:go,refreshAccess})}</>;
