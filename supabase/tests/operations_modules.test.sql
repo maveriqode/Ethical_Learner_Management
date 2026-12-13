@@ -1,14 +1,14 @@
 BEGIN;
 SELECT plan(60);
 
-SELECT has_table('public','fee_invoices');
-SELECT has_table('public','fee_receipts');
-SELECT has_table('public','assessments');
-SELECT has_table('public','assessment_submissions');
-SELECT has_table('public','live_class_sessions');
-SELECT has_table('public','learner_certificates');
-SELECT has_table('public','institution_announcements');
-SELECT has_table('public','user_notifications');
+SELECT has_table('public','fee_invoices','fee_invoices table exists');
+SELECT has_table('public','fee_receipts','fee_receipts table exists');
+SELECT has_table('public','assessments','assessments table exists');
+SELECT has_table('public','assessment_submissions','assessment_submissions table exists');
+SELECT has_table('public','live_class_sessions','live_class_sessions table exists');
+SELECT has_table('public','learner_certificates','learner_certificates table exists');
+SELECT has_table('public','institution_announcements','institution_announcements table exists');
+SELECT has_table('public','user_notifications','user_notifications table exists');
 
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.fee_invoices'::regclass),'fee invoices has RLS');
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.fee_receipts'::regclass),'fee receipts has RLS');
