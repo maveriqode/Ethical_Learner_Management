@@ -10,14 +10,15 @@ const handlers = functionDirectories.filter((entry) => entry.isDirectory());
 assert.ok(handlers.length > 0, "at least one authenticated Edge Function is expected");
 for (const handler of handlers) {
   const source = await readFile(resolve(root, "supabase/functions", handler.name, "index.ts"), "utf8");
-  if (handler.name === "admin-id-auth") {
+  if (handler.name === "admin-id-auth" || handler.name === "admin-id-recover") {
     // The sign-in endpoint is the sole unauthenticated exception: it must
     // accept only an ID + password, resolve the private alias server-side,
     // and return only the Auth session. Gateway JWT verification stays on.
     assert.match(config, /\[functions\.admin-id-auth\][\s\S]*?verify_jwt\s*=\s*true/, "Admin ID auth must remain behind gateway JWT verification");
     assert.match(source, /withSupabase\(\{\s*auth:\s*["']none["']\s*\}/, "Admin ID auth must not require a pre-existing user session");
     assert.match(source, /ctx\.supabaseAdmin\.rpc\(\s*["']resolve_login_email["']/, "Admin ID auth must resolve aliases only with the server-side client");
-    assert.match(source, /ctx\.supabaseAdmin\.auth\.signInWithPassword/, "Admin ID auth must delegate password verification to Supabase Auth");
+    if (handler.name === "admin-id-auth") assert.match(source, /ctx\.supabaseAdmin\.auth\.signInWithPassword/, "Admin ID auth must delegate password verification to Supabase Auth");
+    if (handler.name === "admin-id-recover") assert.match(source, /ctx\.supabaseAdmin\.auth\.resetPasswordForEmail/, "Admin ID recovery must delegate recovery delivery to Supabase Auth");
     assert.doesNotMatch(source, /return json\([^\n]*email/i, "Admin ID auth must never return the private email");
   } else {
     assert.match(source, /withSupabase\(\{\s*auth:\s*["']user["']\s*\}/, `${handler.name} must require a verified user JWT`);
