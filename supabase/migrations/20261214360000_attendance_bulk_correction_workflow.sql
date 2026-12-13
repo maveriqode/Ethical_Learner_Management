@@ -81,7 +81,6 @@ DECLARE
   v_status text;
   v_note text;
   v_count integer;
-  v_expected integer;
 BEGIN
   SELECT * INTO v_session FROM public.attendance_sessions WHERE id=p_session_id FOR UPDATE;
   IF NOT FOUND OR NOT (
