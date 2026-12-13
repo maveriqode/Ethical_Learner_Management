@@ -76,7 +76,7 @@ jobs:
         run: rm -f package-lock.json && npx --yes npm@11.21.2 install --package-lock-only --ignore-scripts --no-audit
       - run: npm ci
       - name: Start disposable local Supabase
-        run: npx supabase start
+        run: npx supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       - name: Lint local database schema
         run: npx supabase db lint --schema public,app_private --fail-on warning
       - name: Run migration, pgTAP and concurrency security suite
