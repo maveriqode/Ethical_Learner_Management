@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(9);
+SELECT plan(10);
 
 SELECT has_function(
   'public',
@@ -64,6 +64,11 @@ SELECT ok(
   pg_get_functiondef('public.update_institution_workspace_settings(uuid,text,text)'::regprocedure) ILIKE '%request_id%'
   AND pg_get_functiondef('public.update_institution_workspace_settings(uuid,text,text)'::regprocedure) ILIKE '%gen_random_uuid%',
   'Institution settings audit events use a unique request identifier'
+);
+
+SELECT ok(
+  pg_get_functiondef('public.update_institution_workspace_settings(uuid,text,text)'::regprocedure) ILIKE '%status=''active''%',
+  'Institution settings can only update active institutions'
 );
 
 SELECT * FROM finish();
