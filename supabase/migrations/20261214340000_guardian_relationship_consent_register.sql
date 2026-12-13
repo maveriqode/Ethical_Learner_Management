@@ -144,6 +144,9 @@ BEGIN
   IF v_row.verification_status<>'pending' THEN
     RAISE EXCEPTION 'guardian_relationship_not_pending' USING ERRCODE='55000';
   END IF;
+  IF v_row.created_by=auth.uid() THEN
+    RAISE EXCEPTION 'guardian_verification_independent_reviewer_required' USING ERRCODE='42501';
+  END IF;
   IF length(btrim(COALESCE(p_verification_reference,v_row.verification_reference,'')))=0 THEN
     RAISE EXCEPTION 'guardian_verification_reference_required' USING ERRCODE='22023';
   END IF;
@@ -188,9 +191,15 @@ BEGIN
      OR (p_expires_at IS NOT NULL AND p_expires_at<=statement_timestamp()) THEN
     RAISE EXCEPTION 'guardian_consent_input_invalid' USING ERRCODE='22023';
   END IF;
-  UPDATE public.guardian_consent_records SET status='expired'
-  WHERE guardian_relationship_id=p_relationship_id AND purpose_code=p_purpose_code
-    AND status='granted' AND expires_at IS NOT NULL AND expires_at<=statement_timestamp();
+  WITH expired AS (
+    UPDATE public.guardian_consent_records SET status='expired'
+    WHERE guardian_relationship_id=p_relationship_id AND purpose_code=p_purpose_code
+      AND status='granted' AND expires_at IS NOT NULL AND expires_at<=statement_timestamp()
+    RETURNING id
+  )
+  INSERT INTO public.audit_events(institution_id,branch_id,actor_user_id,action,entity_type,entity_id,request_id,outcome)
+  SELECT v_row.institution_id,v_row.branch_id,auth.uid(),'guardian.consent_expired','guardian_consent_records',expired.id,gen_random_uuid(),'accepted'
+  FROM expired;
   INSERT INTO public.guardian_consent_records(
     institution_id,branch_id,student_profile_id,guardian_relationship_id,purpose_code,
     subject_basis,notice_version,consent_method,evidence_reference,expires_at,recorded_by
