@@ -24,9 +24,11 @@ export default {
     const { data: email, error: lookupError } = await ctx.supabaseAdmin.rpc(
       "resolve_login_email", { p_login_id: loginId },
     )
+    // Accounts provisioned without an email address use a reserved non-deliverable identity;
+    // those users must ask their institution administrator to issue a temporary password.
     // Always return the same success shape for syntactically valid IDs. This
     // prevents account enumeration even if Auth email delivery is unavailable.
-    if (origin && !lookupError && typeof email === "string" && email) {
+    if (origin && !lookupError && typeof email === "string" && email && !email.endsWith("@accounts.learner.invalid")) {
       const redirectTo = new URL("/reset-password", origin).toString()
       await ctx.supabaseAdmin.auth.resetPasswordForEmail(email, { redirectTo })
     }
