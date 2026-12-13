@@ -58,3 +58,9 @@ enabled = true
 verify_jwt = true
 import_map = "./functions/access-change/deno.json"
 entrypoint = "./functions/access-change/index.ts"
+
+[functions.admin-id-auth]
+enabled = true
+verify_jwt = false
+import_map = "./functions/admin-id-auth/deno.json"
+entrypoint = "./functions/admin-id-auth/index.ts"
