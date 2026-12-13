@@ -130,7 +130,7 @@ select is((
   from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public' and p.prosecdef
     and has_function_privilege('authenticated',p.oid,'EXECUTE')
-    and p.prosrc !~* 'auth\\.uid\\(\\)|auth\\.role\\(\\)|auth\\.jwt\\('
+    and p.prosrc !~* 'auth\.uid\(\)|auth\.role\(\)|auth\.jwt\('
 ),0,'every authenticated-executable SECURITY DEFINER RPC reads authenticated identity context');
 
 set local role authenticated;
