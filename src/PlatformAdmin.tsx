@@ -32,7 +32,7 @@ export default function PlatformAdmin({user,logout}:Props){
   const suspended=institutions.filter(x=>x.status==="suspended").length;
   const activeBranches=branches.filter(x=>x.status==="active").length;
   return <main className="academic-workspace">
-    <header className="academic-heading"><div><p className="eyebrow">PLATFORM CONTROL PLANE</p><h1>Super Admin</h1><p>Institution directory and platform-wide visibility.</p></div><div className="academic-actions"><button className="academic-secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Refresh</button><button className="academic-secondary" onClick={()=>void logout()}><LogOut size={15}/> Sign out</button></div></header>
+    <header className="academic-heading"><div><p className="eyebrow">PLATFORM CONTROL PLANE</p><h1>Super Admin</h1><p>Institution directory and platform-wide visibility.</p><p className="academic-help">Signed in as {user.email??"verified platform account"}</p></div><div className="academic-actions"><button className="academic-secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Refresh</button><button className="academic-secondary" onClick={()=>void logout()}><LogOut size={15}/> Sign out</button></div></header>
     <div className="academic-alert"><ShieldCheck size={16}/> Platform-level access verified. This directory is read-only; institution provisioning and suspension require a separate audited workflow.</div>
     {error&&<div className="academic-alert academic-error" role="alert">{error}</div>}
     <section className="stat-grid">
