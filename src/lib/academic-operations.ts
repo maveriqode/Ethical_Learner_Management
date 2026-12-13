@@ -12,7 +12,7 @@ export type AdmissionEnquiry = {
 export type AdmissionApplication = {
   id: string; institution_id: string; branch_id: string; enquiry_id: string | null;
   applicant_name: string; applicant_email: string | null; applicant_phone: string | null;
-  course_id: string | null; status: ApplicationStatus; submitted_at: string | null; created_at: string;
+  course_id: string | null; status: ApplicationStatus; submitted_at: string | null; created_at: string; converted_student_profile_id: string | null; converted_at: string | null;
 };
 export type Course = {
   id: string; institution_id: string; branch_id: string; code: string; name: string;
