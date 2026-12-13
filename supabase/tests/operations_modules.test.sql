@@ -1,0 +1,41 @@
+BEGIN;
+SELECT plan(32);
+
+SELECT has_table('public','fee_invoices');
+SELECT has_table('public','fee_receipts');
+SELECT has_table('public','assessments');
+SELECT has_table('public','assessment_submissions');
+SELECT has_table('public','live_class_sessions');
+SELECT has_table('public','learner_certificates');
+SELECT has_table('public','institution_announcements');
+SELECT has_table('public','user_notifications');
+
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.fee_invoices'::regclass),'fee invoices has RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.fee_receipts'::regclass),'fee receipts has RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.assessments'::regclass),'assessments has RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.assessment_submissions'::regclass),'assessment submissions has RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.live_class_sessions'::regclass),'live classes has RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.learner_certificates'::regclass),'certificates has RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.institution_announcements'::regclass),'announcements has RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.user_notifications'::regclass),'notifications has RLS');
+
+SELECT ok((SELECT count(*)>0 FROM pg_policies WHERE schemaname='public' AND tablename='fee_invoices'),'fee invoices has policies');
+SELECT ok((SELECT count(*)>0 FROM pg_policies WHERE schemaname='public' AND tablename='fee_receipts'),'fee receipts has policies');
+SELECT ok((SELECT count(*)>0 FROM pg_policies WHERE schemaname='public' AND tablename='assessments'),'assessments has policies');
+SELECT ok((SELECT count(*)>0 FROM pg_policies WHERE schemaname='public' AND tablename='assessment_submissions'),'submissions has policies');
+SELECT ok((SELECT count(*)>0 FROM pg_policies WHERE schemaname='public' AND tablename='live_class_sessions'),'live classes has policies');
+SELECT ok((SELECT count(*)>0 FROM pg_policies WHERE schemaname='public' AND tablename='learner_certificates'),'certificates has policies');
+SELECT ok((SELECT count(*)>0 FROM pg_policies WHERE schemaname='public' AND tablename='institution_announcements'),'announcements has policies');
+SELECT ok((SELECT count(*)>0 FROM pg_policies WHERE schemaname='public' AND tablename='user_notifications'),'notifications has policies');
+
+SELECT ok((SELECT count(*)=1 FROM pg_policies WHERE schemaname='public' AND tablename='assessment_submissions' AND policyname='assessment_submissions_student_insert' AND with_check LIKE '%marks_awarded%' AND with_check LIKE '%graded_by%'),'student submission insert cannot forge grading fields');
+SELECT ok((SELECT count(*)=1 FROM pg_policies WHERE schemaname='public' AND tablename='fee_receipts' AND policyname='fee_receipts_finance_insert' AND with_check LIKE '%recorded%' ),'receipt insert is constrained to recorded finance entries');
+SELECT ok((SELECT count(*)=1 FROM pg_policies WHERE schemaname='public' AND tablename='institution_announcements' AND policyname='announcements_scoped_read' AND qual LIKE '%actor_has_role%'),'announcement visibility requires branch role scope');
+SELECT ok((SELECT count(*)=1 FROM pg_policies WHERE schemaname='public' AND tablename='user_notifications' AND policyname='notifications_recipient_read'),'notification inbox is recipient scoped');
+SELECT ok((SELECT count(*)=1 FROM pg_policies WHERE schemaname='public' AND tablename='learner_certificates' AND policyname='certificates_scoped_read'),'certificate reads are learner/staff scoped');
+SELECT ok((SELECT count(*)=1 FROM pg_policies WHERE schemaname='public' AND tablename='fee_receipts' AND policyname='fee_receipts_finance_read'),'receipt reads are finance scoped');
+SELECT ok((SELECT count(*)=1 FROM pg_policies WHERE schemaname='public' AND tablename='assessments' AND policyname='assessments_batch_read'),'assessment reads use batch access');
+SELECT ok((SELECT count(*)=1 FROM pg_policies WHERE schemaname='public' AND tablename='live_class_sessions' AND policyname='live_class_batch_read'),'live class reads use batch access');
+
+SELECT * FROM finish();
+ROLLBACK;
