@@ -1,6 +1,6 @@
 BEGIN;
 RESET ROLE;
-SELECT plan(144);
+SELECT plan(145);
 
 SELECT has_table('public','fee_invoices','fee_invoices table exists');
 SELECT has_table('public','fee_receipts','fee_receipts table exists');
@@ -171,6 +171,8 @@ SELECT ok(NOT has_table_privilege('authenticated','public.fee_receipts','UPDATE'
 SELECT ok(NOT has_table_privilege('authenticated','public.fee_receipts','DELETE'),'manual receipts cannot be deleted by authenticated clients');
 SELECT ok(pg_get_functiondef('public.record_fee_refund(uuid,text)'::regprocedure) LIKE '%FROM public.fee_invoices%FOR UPDATE%',
   'manual refund processing serializes against concurrent refund reservations');
+
+SELECT ok(position('overdue' in pg_get_functiondef('app_private.guard_fee_receipt_insert()'::regprocedure))>0,'overdue invoices remain eligible for manual receipt reconciliation');
 
 SELECT * FROM finish();
 ROLLBACK;
