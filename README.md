@@ -103,3 +103,15 @@ The latest feature preview redeployment has been blocked by Vercel's daily deplo
 Authorization must be enforced by PostgreSQL RLS and trusted server-side role-management functions. User-editable metadata is not an authority source. Review [security notes](docs/SECURITY.md), [database architecture](docs/DATABASE_ARCHITECTURE.md), and [account provisioning](docs/USER_ACCOUNT_PROVISIONING.md).
 
 This branch is for staging and local validation. It has not been merged into the production branch and must not be treated as production release approval. Browser/mobile E2E, accessibility, load, penetration, independent security and DPDP/legal reviews remain separate release gates.
+
+
+## Current staging demo branch
+
+The integrated role experience is available on `staging/client-demo` (kept separate from `main`). It includes:
+
+- Separate sign-in destinations for Super Admin, Institution Admin, Student, Mentor/Teacher, Admissions and Finance.
+- Administrator-created Login ID + temporary password onboarding for staff and learners, with mandatory password change at first login.
+- Dedicated Student, Mentor, Admissions and Finance workspaces.
+- Institution Admin operational overview with module navigation and access/user management shortcuts.
+
+This branch is for staging review only. Do not promote it to production until the institution's role-by-role acceptance checks are complete. Production `main` and production Supabase remain untouched.
