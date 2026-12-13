@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: management-os-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: management-os-final-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -79,4 +79,4 @@ jobs:
         run: npm run test:security
       - name: Stop local Supabase
         if: always()
-        run: npx supabase stop --no-backup
+        run: timeout 90s npx supabase stop --no-backup || true
