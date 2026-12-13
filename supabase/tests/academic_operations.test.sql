@@ -1,4 +1,5 @@
 BEGIN;
+RESET ROLE;
 SELECT plan(39);
 
 SELECT has_table('public','admission_enquiries','admission_enquiries table exists');
