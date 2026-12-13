@@ -1,4 +1,4 @@
-# Management OS — Phase 1D / 1E implementation status
+# Management OS — Phase 1D–1K implementation status
 
 ## What is present on this feature branch
 
@@ -16,7 +16,7 @@
 - Assessments and submissions.
 - Fee invoices and manually recorded receipts in integer minor units (INR default); no card data or online gateway.
 - Live-class scheduling with provider-neutral metadata; no provider integration or meeting provisioning.
-- Draft learner certificates; issuance/revocation and public verification workflow are not complete.
+- Certificate drafts with admin-controlled issue/revoke lifecycle; public verification, signed PDF generation and eligibility automation are not complete.
 - Institution announcements and user notification inbox data model.
 - Branch-scoped operational record-count reports.
 - Dedicated module workspaces with create forms for assessment drafts, invoices, live-class sessions, certificate drafts and announcements.
@@ -40,8 +40,8 @@
 
 ## Still not complete
 
-- Admission application review/approval to student provisioning and enrollment.
-- Mentor assignment management UI and secure assignment lifecycle.
+- Student invitation/provisioning, approved application conversion and enrollment creation; the student portal works for already-provisioned accounts only.
+- Mentor assignment end/revoke UI, bulk assignment management and staff offboarding workflow; secure create/end RPCs and assignment creation UI are present.
 - Full attendance roster loading, bulk marking, corrections, locking workflow and audit UI.
 - Fee plans, discounts, instalments, refund approvals, receipt reversal, reconciliation reports and payment gateway integration.
 - Mentor gradebook/feedback UI, assessment attachments, student resubmission and richer learner-facing course materials.
@@ -55,7 +55,7 @@
 
 ## Verification state
 
-The GitHub connector used here can update repository files but cannot run this repository's local Node/Supabase toolchain. Consequently, none of the following are claimed as passing on the current branch:
+The GitHub connector used here can update repository files but cannot run this repository's local Node/Supabase toolchain. A GitHub Actions validation workflow is present, but the runs observed for this branch were cancelled before any jobs started. Consequently, none of the following are claimed as passing on the current branch:
 - `npm ci`
 - `npm run typecheck`
 - `npm test`
