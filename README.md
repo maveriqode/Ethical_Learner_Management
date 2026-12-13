@@ -15,6 +15,10 @@ The feature branch contains:
 
 External payment collection, card storage, email/SMS/push delivery, video-provider provisioning, certificate signing/public verification, file attachment uploads, guardian self-service and external identity/consent integrations are not enabled. See the phase and security documents for exact workflow boundaries.
 
+## Role-based sign-in
+
+The sign-in screen presents separate portals for Super Admin, Institute Admin, Student, Mentor/Teacher, Admissions and Finance. Users select the portal matching their account, then sign in with their Login ID and password. After authentication, the app checks the selected portal against the account's active server-provided role assignment. This selection cannot grant permissions; PostgreSQL RLS and trusted server-side access context remain authoritative. Accounts with a temporary password can complete the mandatory first-login password change before the role check is applied.
+
 ## Account onboarding
 
 ### Institution Admin
