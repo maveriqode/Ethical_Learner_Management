@@ -1,6 +1,6 @@
 BEGIN;
 RESET ROLE;
-SELECT plan(108);
+SELECT plan(109);
 
 SELECT has_table('public','fee_invoices','fee_invoices table exists');
 SELECT has_table('public','fee_receipts','fee_receipts table exists');
@@ -130,6 +130,7 @@ SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='fee_receipts_allocate_in
 SELECT ok(position('refund_requester_cannot_approve' in pg_get_functiondef('public.decide_fee_refund(uuid,boolean,text)'::regprocedure))>0,'refund requester cannot approve their own request');
 SELECT ok(position('refund_evidence_reference_required' in pg_get_functiondef('public.record_fee_refund(uuid,text)'::regprocedure))>0,'manual refund processing requires evidence reference');
 SELECT ok(position('installment_amounts_must_equal_invoice_total' in pg_get_functiondef('public.create_fee_invoice_installments(uuid,jsonb)'::regprocedure))>0,'installment schedule must equal invoice total');
+SELECT ok((SELECT qual NOT LIKE '%actor_can_access_student%' FROM pg_policies WHERE schemaname='public' AND tablename='fee_refund_requests' AND policyname='fee_refunds_scoped_read'),'refund evidence and internal decision data are finance-only');
 
 SELECT * FROM finish();
 ROLLBACK;
