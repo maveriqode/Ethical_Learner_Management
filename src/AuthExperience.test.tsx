@@ -4,6 +4,7 @@ import { AuthExperience, LoginScreen, RecoverScreen, ResetPasswordScreen } from 
 
 const auth = vi.hoisted(() => ({
   signInWithPassword: vi.fn(),
+  setSession: vi.fn(),
   resetPasswordForEmail: vi.fn(),
   getSession: vi.fn(),
   getUser: vi.fn(),
@@ -23,17 +24,18 @@ describe("authentication screens", () => {
   it("validates missing login credentials before calling Auth", async () => {
     render(<LoginScreen unavailable={false}/>);
     fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
-    expect(await screen.findByText("Enter your email address.")).toBeTruthy();
-    expect(auth.signInWithPassword).not.toHaveBeenCalled();
+    expect(await screen.findByText("Enter your Admin ID.")).toBeTruthy();
+    expect(auth.invoke).not.toHaveBeenCalled();
   });
 
   it("shows a non-enumerating sign-in error and does not leave a loading state", async () => {
-    auth.signInWithPassword.mockResolvedValue({ error: { message: "invalid credentials" } });
+    auth.invoke.mockResolvedValue({ data: null, error: { message: "invalid credentials" } });
     render(<LoginScreen unavailable={false}/>);
-    fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "person@example.test" } });
+    fireEvent.change(screen.getByLabelText("Admin ID"), { target: { value: "EL-ABCDEF123456" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password123" } });
     fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
-    expect((await screen.findByRole("alert")).textContent).toContain("We couldn’t sign you in with those details.");
+    expect((await screen.findByRole("alert")).textContent).toContain("Check your Admin ID and password");
+    expect(auth.invoke).toHaveBeenCalledWith("admin-id-auth", { body: { loginId: "EL-ABCDEF123456", password: "password123" } });
     await waitFor(() => expect((screen.getByRole("button", { name: /sign in/i }) as HTMLButtonElement).disabled).toBe(false));
   });
 
