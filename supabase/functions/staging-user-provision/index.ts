@@ -31,6 +31,7 @@ export default {
     const action = body.action
 
     if (action === "create") {
+      if (body.role === "admin") return json({ error: "institution_admin_uses_platform_onboarding" }, 403)
       if (!uuid(body.institutionId) || (body.branchId != null && !uuid(body.branchId))
         || !roles.includes(String(body.role)) || !email(body.email)
         || typeof body.displayName !== "string" || body.displayName.trim().length < 2
