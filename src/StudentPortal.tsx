@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { Activity, ArrowRight, Award, BadgeCheck, Bell, BookOpen, CalendarCheck, CheckCircle2, ChevronRight, CircleHelp, Clock3, CreditCard, FileText, GraduationCap, LayoutDashboard, LoaderCircle, LogOut, Menu, Receipt, ShieldCheck, Sparkles, Wallet, X } from "lucide-react";
+import { ArrowRight, Award, Bell, BookOpen, CalendarCheck, CheckCircle2, ChevronRight, CircleHelp, Clock3, FileText, GraduationCap, LayoutDashboard, LoaderCircle, LogOut, Menu, Receipt, ShieldCheck, Sparkles, Wallet } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { getSupabaseClient } from "./lib/supabase";
 
