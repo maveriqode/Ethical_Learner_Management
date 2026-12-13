@@ -313,7 +313,7 @@ select is((select count(*)::int from public.fee_invoice_installments where invoi
 reset role;
 insert into public.attendance_sessions(id,institution_id,branch_id,batch_id,session_date,starts_at,ends_at,created_by,status)
 values
- ('aaaaaaaa-6000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-3000-4000-8000-000000000001','2026-12-13',now()-interval '1 hour',now()+interval '1 hour','10000000-0000-4000-8000-000000000001','open'),
+ ('aaaaaaaa-6000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-3000-4000-8000-000000000001','2026-12-13',now()+interval '1 hour',now()+interval '2 hours','10000000-0000-4000-8000-000000000001','open'),
  ('aaaaaaaa-6000-4000-8000-000000000002','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-3000-4000-8000-000000000002','2026-12-13',now()-interval '1 hour',now()+interval '1 hour','10000000-0000-4000-8000-000000000001','open');
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 set local role authenticated;
