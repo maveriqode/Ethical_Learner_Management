@@ -24,7 +24,7 @@ This workflow provides temporary, SMTP-independent account provisioning for the 
 
 ## Security controls
 
-- The Edge Function checks the exact staging Supabase project host and requires an authenticated user JWT.
+- The Edge Function checks the exact staging Supabase project host and requires an authenticated user JWT. A caller-context database preflight authorizes the institution, role, branch and target email before the privileged Auth Admin API creates a pending identity.
 - Database RPCs independently check the JWT issuer against the staging project, active Super Admin or institution Admin authority, institution status, branch scope, role restrictions, and confirmed Auth identity.
 - Existing Auth email identities are never overwritten by the create flow. Duplicate email returns a conflict.
 - Role and membership writes are server-side and audited; browser input cannot grant a role directly.
