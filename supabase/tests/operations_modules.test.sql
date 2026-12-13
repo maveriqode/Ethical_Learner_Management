@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(44);
+SELECT plan(46);
 
 SELECT has_table('public','fee_invoices');
 SELECT has_table('public','fee_receipts');
@@ -54,6 +54,9 @@ SELECT ok((SELECT count(*)=1 FROM information_schema.columns WHERE table_schema=
 
 SELECT ok(has_function_privilege('authenticated','public.issue_learner_certificate(uuid)','EXECUTE'),'authenticated may invoke admin-guarded certificate issue RPC');
 SELECT ok(has_function_privilege('authenticated','public.revoke_learner_certificate(uuid)','EXECUTE'),'authenticated may invoke admin-guarded certificate revoke RPC');
+
+SELECT ok(has_function_privilege('authenticated','public.issue_fee_invoice(uuid)','EXECUTE'),'authenticated may invoke finance-guarded invoice issue RPC');
+SELECT ok(has_function_privilege('authenticated','public.void_fee_invoice(uuid)','EXECUTE'),'authenticated may invoke finance-guarded invoice void RPC');
 
 SELECT * FROM finish();
 ROLLBACK;
