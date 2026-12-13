@@ -30,12 +30,20 @@ for (const handler of handlers) {
     assert.doesNotMatch(source, /return json\([^\n]*email/i, "Admin ID auth must never return the private email");
   } else if (handler.name === "staging-user-provision") {
     assert.ok(source.includes('STAGING_PROJECT = "nqautevgnztparltgcup"'), "staging account provisioning must be pinned to the staging project");
-    assert.ok(source.includes('ctx.supabase.rpc("provision_staging_user"'), "role assignment must use caller-context authorization");
     assert.ok(source.includes('ctx.supabase.rpc("authorize_staging_user_creation"'), "Auth user creation must be authorized before the privileged Auth API call");
-    assert.ok(source.includes('action === "activate"'), "role assignment must wait for the manual email-confirmation step");
-    assert.ok(source.includes("email_confirm: false"), "staging accounts must remain unconfirmed until an operator verifies email ownership");
+    assert.ok(source.includes('ctx.supabase.rpc("authorize_staging_user_creation"'), "Auth user creation must be authorized before the privileged Auth API call");
+    assert.ok(source.includes('ctx.supabaseAdmin.rpc("create_pending_staging_user"'), "new accounts must be staged without active roles until first-login password change");
+    assert.ok(source.includes("email_confirm: true"), "staging account email confirmation must not block direct credential sign-in");
+    assert.ok(source.includes("must_change_password: true"), "new accounts must carry a trusted first-login password-change flag");
+    assert.ok(!source.includes('action === "activate"'), "manual email-confirmation finalization must be removed");
     assert.ok(source.includes("updateUserById"), "temporary password reset must use the server-side Auth admin client");
     assert.ok(!source.includes("inviteUserByEmail") && !source.includes("signInWithOtp"), "staging provisioning must not depend on email delivery");
+  } else if (handler.name === "complete-first-login") {
+    assert.ok(source.includes('STAGING_PROJECT = "nqautevgnztparltgcup"'), "first-login completion must be pinned to staging");
+    assert.match(source, /withSupabase\(\{\s*auth:\s*["']user["']\s*\}/, "first-login completion must require the user's JWT");
+    assert.ok(source.includes('ctx.supabaseAdmin.rpc("complete_staging_user_first_login"'), "only the authenticated first-login handler may activate the pending role");
+    assert.ok(source.includes("must_change_password !== true"), "first-login completion must check trusted app metadata");
+    assert.ok(source.includes("password: body.password"), "first-login completion must set a user-chosen password server-side");
   } else {
     assert.match(source, /withSupabase\(\{\s*auth:\s*["']user["']\s*\}/, `${handler.name} must require a verified user JWT`);
     assert.match(source, /ctx\.supabase\.rpc|ctx\.supabase\.from/, `${handler.name} must use the caller-context client for database authorization`);
@@ -46,4 +54,4 @@ for (const relative of frontendFiles.filter((name) => typeof name === "string" &
   const source = await readFile(resolve(root, "src", relative), "utf8");
   assert.doesNotMatch(source, /SUPABASE_SERVICE_ROLE|sb_secret_[A-Za-z0-9_-]+|service_role[_-]?key/i, `privileged credential reference found in ${relative}`);
 }
-console.log(`PASS: ${handlers.length - 3} protected Edge handlers require user JWT; Admin ID auth/recovery and code-gated OTP endpoints use scoped server-side checks. Frontend contains no privileged key reference.`);
+console.log(`PASS: ${handlers.length - 4} protected Edge handlers require user JWT; Admin ID auth/recovery and code-gated OTP endpoints use scoped server-side checks. Frontend contains no privileged key reference.`);
