@@ -98,3 +98,8 @@ These results validate the feature-branch code and migrations in a disposable lo
 - No paid provider, payment gateway, email/SMS service or video service was enabled.
 - No PR was merged and no production deployment was made.
 - The original unpushed Codex local Phase 1D commit was not recovered; this branch contains a reconstructed implementation and does not claim the local reported test count.
+
+
+## Hosted staging rollout (2026-12-13)
+
+The dedicated staging Supabase project now has the feature migration stack applied and its migration ledger aligned to the exact repository migration versions. Verification found 37 public application tables with RLS enabled on every table, 67 policies, and zero seeded rows. The existing `ensure_rls` event trigger remains active; direct RPC execution of its `SECURITY DEFINER` function is revoked from PUBLIC, anon and authenticated. Four Edge Functions are deployed with JWT verification enabled: `accept-invitation`, `access-change`, `access-context`, and `provision-invitation`. No Auth users or first super-admin are created; first super-admin bootstrap remains out-of-band and dual-controlled. A Vercel staging-target deployment is ready, protected by team SSO. Standard Preview environment variables are configured branch-specifically for the Git Preview workflow. This does not approve production deployment.
