@@ -1,6 +1,6 @@
 BEGIN;
 RESET ROLE;
-SELECT plan(91);
+SELECT plan(92);
 
 SELECT has_table('public','admission_enquiries','admission_enquiries table exists');
 SELECT has_table('public','admission_applications','admission_applications table exists');
@@ -38,9 +38,14 @@ SELECT ok((SELECT count(*)=1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.prona
 
 SELECT ok((SELECT count(*)=1 FROM pg_trigger WHERE tgname='admission_application_review_guard' AND NOT tgisinternal),'admission decisions require independent review trigger');
 
-SELECT ok(has_function_privilege('authenticated','public.convert_approved_admission_application(uuid,uuid)','EXECUTE'),'authenticated may invoke guarded admission conversion RPC');
-SELECT ok((SELECT pg_get_constraintdef(oid) LIKE '%student%' FROM pg_constraint WHERE conrelid='public.invitations'::regclass AND conname='invitations_requested_role_check'),'student is an allowed invitation role');
-SELECT ok((SELECT pg_get_constraintdef(oid) LIKE '%student%' FROM pg_constraint WHERE conrelid='public.invitations'::regclass AND conname='invitations_student_branch_scope_check'),'student invitations require branch scope');
+SELECT ok(has_function_privilege('authenticated','public.convert_approved_admission_application(uuid,uuid,uuid)','EXECUTE'),'authenticated may invoke guarded direct-onboarding admission conversion RPC');
+SELECT ok(NOT has_function_privilege('anon','public.convert_approved_admission_application(uuid,uuid,uuid)','EXECUTE'),'anonymous cannot invoke admission conversion');
+SELECT ok(
+  NOT has_function_privilege('anon','public.convert_approved_admission_application(uuid,uuid)','EXECUTE')
+  AND NOT has_function_privilege('authenticated','public.convert_approved_admission_application(uuid,uuid)','EXECUTE')
+  AND NOT has_function_privilege('service_role','public.convert_approved_admission_application(uuid,uuid)','EXECUTE'),
+  'invitation-dependent admission conversion RPC is retired for all API roles'
+);
 
 SELECT ok((SELECT count(*)=1 FROM pg_trigger WHERE tgname='admission_application_review_guard' AND (tgtype & 2)=2 AND NOT tgisinternal),'admission review guard also protects inserts');
 
@@ -48,7 +53,8 @@ SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='enrollments_student_bran
 SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='attendance_records_scope_guard' AND NOT tgisinternal),'attendance requires an enrolled learner in the matching open session');
 SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='assessment_submissions_scope_guard' AND NOT tgisinternal),'assessment submissions require own enrolled learner and server timestamp');
 
-SELECT ok(position('accepted_verified_student_invitation_required' in pg_get_functiondef('public.convert_approved_admission_application(uuid,uuid)'::regprocedure))>0,'admission conversion requires accepted branch-scoped student invitation');
+SELECT ok(position('active_branch_student_account_required' in pg_get_functiondef('public.convert_approved_admission_application(uuid,uuid,uuid)'::regprocedure))>0,'admission conversion requires an active branch-scoped direct student account');
+SELECT ok(position('accepted_verified_student_invitation_required' in pg_get_functiondef('public.convert_approved_admission_application(uuid,uuid,uuid)'::regprocedure))=0,'admission conversion no longer depends on invitation acceptance');
 
 
 SELECT has_table('public','guardian_relationships','guardian relationship table exists');
