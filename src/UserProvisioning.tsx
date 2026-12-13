@@ -82,7 +82,7 @@ export default function UserProvisioning({user,access,onBack}:{user:User;access:
   }
   async function attachExistingAccount(){
     if(!isSuperAdmin||role!=="admin"||!institutionId)return;
-    setBusy(true);setError("");setNotice("");setCredentials(null);setPendingAccount(null);
+    setBusy(true);setError("");setNotice("");setCredentials(null);
     try{
       const cleanName=displayName.trim();
       const normalizedEmail=email.trim().toLowerCase();
