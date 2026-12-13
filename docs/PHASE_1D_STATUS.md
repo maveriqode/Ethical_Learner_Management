@@ -59,18 +59,21 @@
 
 ## Verification state
 
-The current pgTAP suites declare 62 tenant-foundation assertions, 39 academic-operation assertions and 60 operations/platform-security assertions (161 total). Assertion counts are statically aligned with their plan declarations; this does not mean the current branch has passed the suites.
+The current pgTAP suites declare and pass 62 tenant-foundation assertions, 39 academic-operation assertions and 60 operations/platform-security assertions (161 total). The invitation concurrency test also passes: two simultaneous identity-verified acceptance attempts serialize to one `accepted` and one `already_used`.
 
-The GitHub connector used here can update repository files but cannot run this repository's local Node/Supabase toolchain. A GitHub Actions validation workflow is present and now targets Node 22, with both pull-request and feature-branch push triggers. The last fully inspected CI run was for an older PR snapshot and failed before tests could complete: TypeScript reported an unused local and a missing enquiry-status import; database lint reported an unused PL/pgSQL variable. The current branch source includes the missing import and no longer declares that unused SQL variable. The branch also includes the corrected cross-branch enrollment fixture, platform super-admin directory RLS and access-context integration checks. A fresh successful run for the current branch head has not been confirmed, so none of the current-head checks are claimed as passing. Consequently, none of the following are claimed as passing on the current branch:
+The latest full GitHub Actions validation run for this branch passed:
 - `npm ci`
+- High-severity dependency audit (`npm audit --audit-level=high`)
 - `npm run typecheck`
 - `npm test`
+- `npm run test:edge-security`
 - `npm run build`
-- `npm run test:security`
 - `supabase db lint --schema public,app_private --fail-on warning`
-- Browser/mobile end-to-end or penetration testing
+- `npm run test:security` (161 pgTAP assertions plus invitation concurrency test)
 
-Run these against a disposable local Supabase stack, review all migration behavior and fix all findings before merge. The migration set must not be applied to the hosted project until independent review and explicit release approval.
+The committed dependency lockfile uses patched Vitest 4.1.12. The validation workflow runs on Node 22 and uses a disposable local Supabase stack. These results validate the code and migrations in the feature branch only; they do not establish production readiness. Browser/mobile end-to-end tests, accessibility review, load testing, penetration testing and independent security review remain outstanding.
+
+The migration set must not be applied to hosted Supabase until independent review and explicit release approval.
 
 ## Explicit safety boundaries
 
