@@ -12,17 +12,13 @@ export default {
     const { requestId, institutionId, branchId, email, role } = body
     if (!uuid(requestId) || !uuid(institutionId) || (branchId !== null && branchId !== undefined && !uuid(branchId))
       || typeof email !== "string" || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-      || !["admin", "admissions", "finance", "mentor", "student"].includes(String(role))) {
+      || !["admissions", "finance", "mentor", "student"].includes(String(role))) {
       return json({ error: "invalid_request" }, 400)
     }
-    const { data: invitationId, error } = role === "admin"
-      ? await ctx.supabase.rpc("request_initial_admin_invitation", {
-          p_request_id: requestId, p_institution_id: institutionId, p_target_email: email,
-        })
-      : await ctx.supabase.rpc("request_invitation", {
-          p_request_id: requestId, p_institution_id: institutionId,
-          p_branch_id: branchId ?? null, p_target_email: email, p_role: role,
-        })
+    const { data: invitationId, error } = await ctx.supabase.rpc("request_invitation", {
+      p_request_id: requestId, p_institution_id: institutionId,
+      p_branch_id: branchId ?? null, p_target_email: email, p_role: role,
+    })
     if (error || !uuid(invitationId)) return json({ error: "invitation_not_authorized" }, 403)
     const { data: currentInvitation, error: readError } = await ctx.supabaseAdmin
       .from("invitations").select("status").eq("id", invitationId).maybeSingle()
@@ -53,7 +49,7 @@ export default {
       if (["email_exists", "user_already_exists"].includes(inviteError?.code ?? "")) {
         return json({ invitationId, status: "existing_account_acceptance_required", emailSent: false }, 202)
       }
-      await ctx.supabase.rpc(role === "admin" ? "record_initial_admin_invitation_delivery" : "record_invitation_delivery", {
+      await ctx.supabase.rpc("record_invitation_delivery", {
         p_invitation_id: invitationId, p_target_user_id: null,
         p_delivery_error_code: "provider_unavailable",
       })
