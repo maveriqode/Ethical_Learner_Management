@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(27);
+SELECT plan(30);
 
 SELECT has_table('public','admission_enquiries');
 SELECT has_table('public','admission_applications');
