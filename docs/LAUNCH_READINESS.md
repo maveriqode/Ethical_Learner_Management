@@ -16,10 +16,10 @@
 These areas exist in the current branch and must still pass live role-by-role acceptance tests:
 - Super Admin: institution and branch lifecycle, initial Institution Admin activation-code workflow, platform governance and a read-only platform audit event explorer that exposes event metadata without learner or finance payloads.
 - Institution Admin: operational overview, access management, direct user management, institution settings (display name and validated timezone) and institution-scoped navigation.
-- Student: learner overview, enrolments, attendance, assessments/submissions, invoices/installments, certificates and notifications.
+- Student: learner overview, enrolments, attendance, assessments/submissions, upcoming live classes with profile-scoped HTTPS join links, invoices/installments, certificates and notifications.
 - Mentor/Teacher: assigned batches, open-session attendance marking, live classes, assessments and grading queue.
 - Admissions: enquiry pipeline, secure enquiry-to-submitted-application creation, independent application review, and branch-scoped direct learner enrollment.
-- Finance: fee and finance operations and reports.
+- Finance: branch-scoped learner selection, rupee-denominated invoice/receipt/refund workflows, installment schedules and role-filtered reports.
 - Shared: role-specific login selection, Login ID sign-in, mandatory first-login password change for staging-created accounts, sign-out and tenant-scoped data access.
 
 ## Known product limitations — do not sell as enabled
@@ -31,7 +31,7 @@ These areas exist in the current branch and must still pass live role-by-role ac
 - Certificate signing and public verification are not enabled.
 - Guardian self-service and external identity/consent integrations are not enabled.
 - Platform-wide configuration and delegated platform-role management are not exposed in the current Super Admin UI; these require an explicit configuration model and dual-control authorization workflow.
-- Some workspace navigation entries may be operational module placeholders or preview surfaces; each must be tested for real read/write behavior before it is represented as complete.
+- All current workspace navigation entries route to a working screen. Some surfaces are intentionally read-only or use manual provider workflows; verify each role's real read/write permissions during browser acceptance rather than assuming every screen supports editing.
 
 ## Live staging security observations (2026-12-14)
 
