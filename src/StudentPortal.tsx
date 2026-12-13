@@ -17,6 +17,7 @@ export default function StudentPortal({user,logout}:Props){
   const [submitError,setSubmitError]=useState("");
   const [submitNotice,setSubmitNotice]=useState("");
   const [invoices,setInvoices]=useState<Row[]>([]);
+  const [installments,setInstallments]=useState<Row[]>([]);
   const [certificates,setCertificates]=useState<Row[]>([]);
   const [notifications,setNotifications]=useState<Row[]>([]);
   const [loading,setLoading]=useState(true);
@@ -39,10 +40,13 @@ export default function StudentPortal({user,logout}:Props){
           db.from("user_notifications").select("id,title,body,category,read_at,created_at").eq("recipient_user_id",user.id).order("created_at",{ascending:false}).limit(20)
         ]);
         const failure=[e,a,s,f,c,n].find(x=>x.error);if(failure?.error)throw failure.error;
+        const invoiceIds=(f.data??[]).map(x=>x.id);
+        const installmentRows=invoiceIds.length?await db.from("fee_invoice_installments").select("id,invoice_id,installment_no,label,amount_minor,paid_minor,due_date,status").in("invoice_id",invoiceIds).order("due_date"):{data:[],error:null};
+        if(installmentRows.error)throw installmentRows.error;
         const batchIds=(e.data??[]).map(x=>x.batch_id);
         const av=batchIds.length?await db.from("assessments").select("id,institution_id,branch_id,batch_id,title,total_marks,opens_at,closes_at").in("batch_id",batchIds).eq("status","published").order("created_at",{ascending:false}):{data:[],error:null};
         if(av.error)throw av.error;
-        if(active){setProfile(p.data as Row);setEnrollments((e.data??[]) as Row[]);setAttendance((a.data??[]) as Row[]);setAssessments((s.data??[]) as Row[]);setAvailableAssessments((av.data??[]) as Row[]);setInvoices((f.data??[]) as Row[]);setCertificates((c.data??[]) as Row[]);setNotifications((n.data??[]) as Row[]);}
+        if(active){setProfile(p.data as Row);setEnrollments((e.data??[]) as Row[]);setAttendance((a.data??[]) as Row[]);setAssessments((s.data??[]) as Row[]);setAvailableAssessments((av.data??[]) as Row[]);setInvoices((f.data??[]) as Row[]);setInstallments((installmentRows.data??[]) as Row[]);setCertificates((c.data??[]) as Row[]);setNotifications((n.data??[]) as Row[]);}
       }catch(cause){if(active)setError(cause instanceof Error?cause.message:"Could not load your student workspace.");}
       finally{if(active)setLoading(false);}
     }
@@ -86,6 +90,7 @@ export default function StudentPortal({user,logout}:Props){
       </section>
       {card("Assessment submissions",assessments,["assessment_id","status","submitted_at","marks_awarded","feedback"])}
       {card("Fee invoices",invoices,["invoice_number","total_minor","currency","status","due_date"])}
+      <section className="academic-card"><div className="academic-card-head"><div><h2>My installment schedule</h2><p>{installments.length} scheduled payments · amounts in minor units (₹1 = 100 paise)</p></div></div><div className="academic-table-wrap"><table><thead><tr><th>Invoice</th><th>Installment</th><th>Due date</th><th>Amount</th><th>Paid</th><th>Status</th></tr></thead><tbody>{installments.map(row=><tr key={String(row.id)}><td>{String(invoices.find(invoice=>invoice.id===row.invoice_id)?.invoice_number??String(row.invoice_id).slice(0,8))}</td><td>{String(row.label??row.installment_no)}</td><td>{String(row.due_date??"—")}</td><td>{String(row.amount_minor??"—")}</td><td>{String(row.paid_minor??0)}</td><td>{String(row.status??"—")}</td></tr>)}</tbody></table>{!installments.length&&<p className="academic-no-data">No installment schedule is available.</p>}</div></section>
       {card("Certificates",certificates,["certificate_number","title","status","issued_at"])}
       <section className="academic-card"><div className="academic-card-head"><div><h2>Notifications</h2><p>Your private inbox</p></div></div>{notifications.map(n=><article className="academic-notice-row" key={String(n.id)}><div><strong>{String(n.title)}</strong><p>{String(n.body)}</p><small>{String(n.category)} · {String(n.created_at)}</small></div>{!n.read_at&&<button className="academic-secondary" onClick={()=>void markRead(String(n.id))}>Mark read</button>}</article>)}{!notifications.length&&<p className="academic-no-data">No notifications yet.</p>}</section>
     </>}
