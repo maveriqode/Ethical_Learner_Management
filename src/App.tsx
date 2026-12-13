@@ -43,7 +43,7 @@ function ManagementShell({user,access,logout,navigate}:{user:User;access:AccessC
   const go = (label:string) => { setActive(label); setMobileOpen(false); navigate("/"); };
   const isHome = active === "Overview";
   const canManageAccess=Boolean(access?.memberships.some(m=>m.membershipStatus==="active"&&m.roles.some(r=>r.role==="admin"&&r.status==="active")));
-  const activeRoles=Array.from(new Set(access?.memberships.flatMap(m=>m.roles.filter(r=>r.status==="active").map(r=>r.role))??[]));
+  const activeRoles=Array.from(new Set([...(access?.platformRoles??[]).filter(r=>r.status==="active").map(r=>r.role),...(access?.memberships.flatMap(m=>m.roles.filter(r=>r.status==="active").map(r=>r.role))??[])]));
   const initials=(user.email??"EL").slice(0,2).toUpperCase();
   if(activeRoles.includes("super_admin")) return <div className="management-shell-plain"><PlatformAdmin user={user} logout={logout}/></div>;
   if(activeRoles.includes("student") && activeRoles.every(role=>role==="student")) return <div className="management-shell-plain"><StudentPortal user={user} logout={logout}/></div>;
