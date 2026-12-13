@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(54);
+SELECT plan(56);
 
 SELECT has_table('public','fee_invoices');
 SELECT has_table('public','fee_receipts');
@@ -69,6 +69,9 @@ SELECT ok(has_function_privilege('authenticated','public.grade_assessment_submis
 
 SELECT ok((SELECT count(*)=1 FROM pg_trigger WHERE tgname='fee_invoice_insert_guard' AND NOT tgisinternal),'fee invoices must start in draft');
 SELECT ok((SELECT count(*)=1 FROM pg_trigger WHERE tgname='institution_announcement_insert_guard' AND NOT tgisinternal),'announcements must start in draft for publish fan-out');
+
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='fee_invoice_student_branch_guard' AND NOT tgisinternal),'fee invoice student must belong to invoice branch');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='certificate_student_branch_guard' AND NOT tgisinternal),'certificate student must belong to certificate branch');
 
 SELECT * FROM finish();
 ROLLBACK;
