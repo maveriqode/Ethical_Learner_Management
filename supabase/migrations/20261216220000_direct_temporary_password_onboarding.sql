@@ -101,6 +101,22 @@ BEGIN
   INSERT INTO app_private.staging_pending_user_provisioning(
     user_id,institution_id,branch_id,role,display_name,created_by
   ) VALUES (p_user_id,p_institution_id,p_branch_id,p_role,btrim(p_display_name),p_created_by);
+  -- Allocate the Login ID while the account is still pending; the role trigger
+  -- cannot run until after the user changes the temporary password.
+  IF NOT EXISTS (SELECT 1 FROM app_private.user_login_ids l WHERE l.user_id=p_user_id) THEN
+    LOOP
+      v_login_id := 'EL-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12));
+      BEGIN
+        INSERT INTO app_private.user_login_ids(user_id,login_id)
+        VALUES(p_user_id,v_login_id)
+        ON CONFLICT(user_id) DO NOTHING;
+        EXIT;
+      EXCEPTION WHEN unique_violation THEN
+        -- Retry if the randomly generated Login ID collides globally.
+      END;
+      EXIT WHEN EXISTS (SELECT 1 FROM app_private.user_login_ids l WHERE l.user_id=p_user_id);
+    END LOOP;
+  END IF;
   SELECT l.login_id INTO v_login_id FROM app_private.user_login_ids l WHERE l.user_id=p_user_id;
   IF v_login_id IS NULL THEN
     RAISE EXCEPTION USING ERRCODE='55000', MESSAGE='login identifier was not generated';
