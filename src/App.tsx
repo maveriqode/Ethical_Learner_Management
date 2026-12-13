@@ -50,7 +50,7 @@ function ManagementShell({user,access,logout,navigate}:{user:User;access:AccessC
   const greeting = now.getHours()<12 ? "Good morning" : now.getHours()<17 ? "Good afternoon" : "Good evening";
   const go = (label:string) => { setActive(label); setMobileOpen(false); navigate("/"); };
   const isHome = active === "Overview";
-  const canManageAccess=Boolean(access?.memberships.some(m=>m.membershipStatus==="active"&&m.roles.some(r=>r.role==="admin"&&r.status==="active")));
+  const canManageAccess=Boolean(access?.memberships.some(m=>m.membershipStatus==="active"&&m.roles.some(r=>r.role==="admin"&&r.status==="active"&&r.scope==="institution")));
   const activeRoles=Array.from(new Set([...(access?.platformRoles??[]).filter(r=>r.status==="active").map(r=>r.role),...(access?.memberships.flatMap(m=>m.roles.filter(r=>r.status==="active").map(r=>r.role))??[])]));
   const initials=(user.email??"EL").slice(0,2).toUpperCase();
   if(window.location.pathname==="/bootstrap") return <div className="management-shell-plain"><SuperAdminBootstrap user={user} logout={logout}/></div>;
