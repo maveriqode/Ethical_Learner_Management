@@ -96,7 +96,7 @@ Passing automated tests is not a substitute for manual browser/mobile E2E, acces
 
 Vercel preview project: `ethical-learner-management-preview` (Vite; install `npm ci`; build `npm run build`; output `dist`). Preview environment variables are `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
 
-A fresh preview for `staging/client-demo` was not present at the last deployment check. A previous deployment attempt was blocked by Vercel's daily deployment API quota. Do not treat an older preview alias as the current staging build; use local staging until the fresh preview is verified.
+A READY preview exists at `https://ethical-learner-management-preview-6tc6etox8-maveriqode.vercel.app`, but it is pinned to older commit `336c99a` and does not contain the latest onboarding/security changes on `staging/client-demo`. A newer deployment has not completed because of Vercel's daily deployment quota. Do not use that older preview as release evidence; use the latest local staging branch until a fresh preview is verified.
 
 ## Security and release boundary
 
