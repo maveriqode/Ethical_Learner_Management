@@ -2,6 +2,9 @@ name: Management OS validation
 
 on:
   pull_request:
+  push:
+    branches:
+      - feature/phase-1d-academic-operations
 
 permissions:
   contents: read
@@ -20,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.ref }}
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
