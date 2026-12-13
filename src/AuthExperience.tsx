@@ -81,6 +81,28 @@ export function ResetPasswordScreen({ unavailable, hasSession }: { unavailable: 
   return <AuthCard><div className="auth-form-wrap"><div className="auth-mark"><LockKeyhole size={20}/></div><p className="auth-kicker">SECURE YOUR ACCOUNT</p><h2>{linkError?"This reset link is invalid":"Choose a new password"}</h2><p className="auth-subtitle">{linkError?"Request another reset link to continue.":"Choose a password you have not used elsewhere."}</p>{unavailable&&<AuthNotice>Preview only: authentication is not configured.</AuthNotice>}{linkError&&<AuthNotice error>The reset link is expired or invalid. Request a new link to continue.</AuthNotice>}{done?<><AuthNotice>Your password has been updated. You can now sign in with it.</AuthNotice><button className="auth-primary" onClick={()=>{getSupabaseClient().auth.signOut();go("/login")}}>Continue to sign in <ArrowRight size={17}/></button></>:linkError?<a className="auth-primary auth-link-button" href="/recover" onClick={e=>{e.preventDefault();go("/recover")}}>Request a new link <ArrowRight size={17}/></a>:!hasSession?<><AuthNotice error>The reset link is expired or invalid. Request a new link to continue.</AuthNotice><a className="auth-primary auth-link-button" href="/recover" onClick={e=>{e.preventDefault();go("/recover")}}>Request a new link <ArrowRight size={17}/></a></>:<form onSubmit={submit} noValidate><label className="auth-label" htmlFor="new-password">New password</label><div className="auth-input-wrap"><LockKeyhole size={17}/><input id="new-password" type={visible?"text":"password"} autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)}/><button className="password-toggle" type="button" aria-label={visible?"Hide password":"Show password"} onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff size={17}/>:<Eye size={17}/>}</button></div><label className="auth-label" htmlFor="confirm-password">Confirm new password</label><div className="auth-input-wrap"><LockKeyhole size={17}/><input id="confirm-password" type="password" autoComplete="new-password" value={confirmation} onChange={e=>setConfirmation(e.target.value)}/></div>{error&&<AuthNotice error>{error}</AuthNotice>}<button className="auth-primary" disabled={busy||unavailable}>{busy?<><LoaderCircle className="spin" size={17}/> Updating…</>:<>Update password <ArrowRight size={17}/></>}</button></form>}</div></AuthCard>;
 }
 
+function FirstLoginPasswordScreen() {
+  const [password,setPassword]=useState("");
+  const [confirmation,setConfirmation]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  async function submit(event:FormEvent) {
+    event.preventDefault();setError("");
+    const validation=validatePasswordConfirmation(password,confirmation);
+    if(validation){setError(validation);return;}
+    setBusy(true);
+    try {
+      const {error:invokeError}=await getSupabaseClient().functions.invoke("complete-first-login",{body:{password}});
+      if(invokeError) throw invokeError;
+      await getSupabaseClient().auth.signOut();
+      go("/login");
+    } catch {
+      setError("Password could not be saved or account activation is still pending. Try again; your account remains protected.");
+    } finally {setBusy(false);}
+  }
+  return <AuthCard><div className="auth-form-wrap"><div className="auth-mark"><LockKeyhole size={20}/></div><p className="auth-kicker">SECURE YOUR ACCOUNT</p><h2>Change your temporary password</h2><p className="auth-subtitle">Your administrator created this account with a temporary password. Choose your own password now. Workspace access stays locked until this step is complete.</p><AuthNotice>This is required before your first access to the institution workspace.</AuthNotice><form onSubmit={submit} noValidate><label className="auth-label" htmlFor="first-login-password">New password</label><div className="auth-input-wrap"><LockKeyhole size={17}/><input id="first-login-password" type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)}/></div><label className="auth-label" htmlFor="first-login-confirm">Confirm new password</label><div className="auth-input-wrap"><LockKeyhole size={17}/><input id="first-login-confirm" type="password" autoComplete="new-password" value={confirmation} onChange={e=>setConfirmation(e.target.value)}/></div>{error&&<AuthNotice error>{error}</AuthNotice>}<button className="auth-primary" disabled={busy}>{busy?<><LoaderCircle className="spin" size={17}/> Securing account…</>:<>Save password and continue <ArrowRight size={17}/></>}</button></form><p className="auth-footnote">After saving, sign in again with your Login ID and new password.</p></div></AuthCard>;
+}
+
 function InvitationScreen({ user, refreshAccess, needsPasswordSetup }: { user: User; refreshAccess: () => Promise<void>; needsPasswordSetup: boolean }) {
   const invitationId = new URLSearchParams(window.location.search).get("invitation") ?? "";
   const [context,setContext]=useState<{status:string;expiresAt:string;institutionName:string;role:string;scope:string;branchName:string|null}|null>(null);
@@ -241,6 +263,7 @@ export function AuthExperience({ children }: { children: (state: AuthRenderState
     return <InvitationScreen user={session.user} refreshAccess={refreshAccess} needsPasswordSetup={needsPasswordSetup}/>;
   }
   if(!session)return <LoginScreen unavailable={!isSupabaseConfigured}/>;
+  if(session.user.app_metadata?.must_change_password===true) return <FirstLoginPasswordScreen/>;
   if(!accessReady)return <AuthCard><div className="auth-form-wrap auth-loading"><LoaderCircle className="spin"/><p>Checking institution permissions…</p></div></AuthCard>;
   if(page==="bootstrap")return <>{children({user:session.user,access,logout,navigate:go,refreshAccess})}</>;
   const hasActiveAccess=Boolean(access?.platformRoles?.some(r=>r.role==="super_admin"&&r.status==="active")||access?.memberships.some(m=>m.membershipStatus==="active"&&m.roles.some(r=>r.status==="active")));
