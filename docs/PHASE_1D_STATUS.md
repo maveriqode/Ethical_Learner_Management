@@ -74,9 +74,9 @@
 
 ## Verification state
 
-The current pgTAP suites declare **132 tenant-foundation + 91 academic/guardian + 141 operations/platform-security = 364 assertions**. GitHub Actions run **#260** passed on commit `5517b586c26124667f68c1d902d4a17d982f2fc5`.
+The current pgTAP suites declare **132 tenant-foundation + 91 academic/guardian + 141 operations/platform-security = 364 assertions**. GitHub Actions run **#262** passed on commit `c09b99f6d83b6fe4a7498a175dc0f0f6a3d92309`.
 
-Verified in run #260:
+Verified in run #262:
 - Node 22 dependency install and high-severity npm audit
 - TypeScript typecheck
 - Unit tests
