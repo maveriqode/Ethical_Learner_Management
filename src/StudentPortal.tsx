@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { Activity, ArrowRight, Award, BadgeCheck, Bell, BookOpen, CalendarCheck, CheckCircle2, ChevronRight, CircleHelp, Clock3, CreditCard, FileText, GraduationCap, LayoutDashboard, LoaderCircle, LogOut, Menu, Receipt, ShieldCheck, Sparkles, Wallet, X } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { getSupabaseClient } from "./lib/supabase";
@@ -21,6 +22,7 @@ export default function StudentPortal({user,logout}:Props){
   const [certificates,setCertificates]=useState<Row[]>([]);
   const [notifications,setNotifications]=useState<Row[]>([]);
   const [loading,setLoading]=useState(true);
+  const [mobileOpen,setMobileOpen]=useState(false);
   const [error,setError]=useState("");
   useEffect(()=>{
     let active=true;
@@ -73,19 +75,19 @@ export default function StudentPortal({user,logout}:Props){
   const formatMoney=(minor:unknown,currency:unknown)=>{const amount=Number(minor);if(!Number.isFinite(amount))return "—";try{return new Intl.NumberFormat("en-IN",{style:"currency",currency:String(currency||"INR").toUpperCase(),maximumFractionDigits:2}).format(amount/100);}catch{return `₹${(amount/100).toFixed(2)}`;}};
   const statusClass=(value:unknown)=>{const status=String(value??"").toLowerCase();return status.includes("paid")||status.includes("present")||status.includes("approved")||status.includes("completed")||status.includes("issued")?"positive":status.includes("pending")||status.includes("submitted")||status.includes("scheduled")?"pending":status.includes("absent")||status.includes("overdue")||status.includes("rejected")?"negative":"neutral";};
   const navItems=[{id:"overview",label:"Overview",Icon:LayoutDashboard},{id:"learning",label:"My learning",Icon:BookOpen},{id:"assessments",label:"Assessments",Icon:FileText},{id:"attendance",label:"Attendance",Icon:CalendarCheck},{id:"payments",label:"Fees & payments",Icon:Wallet},{id:"certificates",label:"Certificates",Icon:Award},{id:"notifications",label:"Notifications",Icon:Bell}];
-  const scrollTo=(id:string)=>document.getElementById(id)?.scrollIntoView({behavior:"smooth",block:"start"});
+  const scrollTo=(id:string)=>{document.getElementById(id)?.scrollIntoView({behavior:"smooth",block:"start"});setMobileOpen(false);};
   const empty=(title:string,description:string)=><div className="student-empty"><span className="student-empty-icon"><Sparkles size={19}/></span><strong>{title}</strong><p>{description}</p></div>;
   const sectionHead=(eyebrow:string,title:string,detail:string)=><div className="student-section-head"><div><span>{eyebrow}</span><h2>{title}</h2><p>{detail}</p></div></div>;
-  const table=(headers:string[],rows:Row[],render:(row:Row)=>unknown,keyName="id")=><div className="student-table-wrap"><table className="student-table"><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{rows.map((row,index)=><tr key={String(row[keyName]??index)}>{render(row) as React.ReactNode}</tr>)}</tbody></table></div>;
+  const table=(headers:string[],rows:Row[],render:(row:Row)=>ReactNode,keyName="id")=><div className="student-table-wrap"><table className="student-table"><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{rows.map((row,index)=><tr key={String(row[keyName]??index)}>{render(row)}</tr>)}</tbody></table></div>;
   return <main className="student-app">
-    <aside className="student-sidebar">
+    <aside className={`student-sidebar ${mobileOpen?"student-sidebar-open":""}`}>
       <div className="student-brand"><span className="student-brand-mark"><GraduationCap size={21}/></span><span><strong>ETHICAL LEARNER</strong><small>STUDENT SPACE</small></span></div>
       <div className="student-profile-mini"><span className="student-avatar">{firstName.slice(0,1).toUpperCase()}</span><span><strong>{String(profile?.display_name??user.user_metadata?.display_name??"Learner")}</strong><small>Student account</small></span><span className="student-online-dot"/></div>
       <nav className="student-nav" aria-label="Student navigation"><span className="student-nav-label">YOUR WORKSPACE</span>{navItems.map(({id,label,Icon},i)=><button key={id} className={i===0?"student-nav-active":""} onClick={()=>scrollTo(id)}><Icon size={17}/><span>{label}</span>{id==="notifications"&&unreadCount>0?<small>{unreadCount}</small>:null}</button>)}</nav>
       <div className="student-sidebar-bottom"><div className="student-support"><span><CircleHelp size={17}/></span><strong>Need a hand?</strong><p>Reach out to your institution for help with your account or classes.</p></div><button className="student-logout" onClick={()=>void logout()}><LogOut size={16}/> Sign out</button><small className="student-sidebar-foot">SECURE STUDENT WORKSPACE</small></div>
     </aside>
     <div className="student-main">
-      <header className="student-topbar"><div><span className="student-breadcrumb">Student space</span><ChevronRight size={14}/><strong>Overview</strong></div><div className="student-top-actions"><span className="student-secure-tag"><ShieldCheck size={14}/> Private workspace</span><button className="student-notification-button" aria-label="Go to notifications" onClick={()=>scrollTo("notifications")}><Bell size={18}/>{unreadCount>0&&<i/>}</button><button className="student-top-avatar" aria-label="Sign out" title="Sign out" onClick={()=>void logout()}>{firstName.slice(0,1).toUpperCase()}</button></div></header>
+      <header className="student-topbar"><div><button className="student-mobile-menu" aria-label="Open navigation" onClick={()=>setMobileOpen(v=>!v)}><Menu size={19}/></button><span className="student-breadcrumb">Student space</span><ChevronRight size={14}/><strong>Overview</strong></div><div className="student-top-actions"><span className="student-secure-tag"><ShieldCheck size={14}/> Private workspace</span><button className="student-notification-button" aria-label="Go to notifications" onClick={()=>scrollTo("notifications")}><Bell size={18}/>{unreadCount>0&&<i/>}</button><button className="student-top-avatar" aria-label="Sign out" title="Sign out" onClick={()=>void logout()}>{firstName.slice(0,1).toUpperCase()}</button></div></header>
       <div className="student-content">
         <section className="student-welcome" id="overview"><div className="student-welcome-copy"><span className="student-eyebrow"><Sparkles size={13}/> YOUR LEARNING, IN ONE PLACE</span><h1>Good to see you, {firstName}<span>.</span></h1><p>Keep track of your learning journey, upcoming work and progress.</p><div className="student-welcome-meta"><span><CalendarCheck size={14}/>{today}</span><span><span className="student-live-dot"/> Your personal workspace</span></div></div><div className="student-welcome-art" aria-hidden="true"><div className="student-art-orbit student-orbit-one"/><div className="student-art-orbit student-orbit-two"/><div className="student-art-book"><BookOpen size={48}/></div><span className="student-art-star star-one">✦</span><span className="student-art-star star-two">✧</span></div></section>
         {error&&<div className="student-alert" role="alert">{error}</div>}
