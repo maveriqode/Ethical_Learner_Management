@@ -196,7 +196,7 @@ CREATE FUNCTION app_private.audit_academic_change()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
-AS $
+AS $$
 DECLARE
   v_action text;
   v_id uuid;
@@ -217,7 +217,7 @@ BEGIN
   VALUES (v_institution_id, v_branch_id, auth.uid(), 'academic.' || v_action, TG_TABLE_NAME, v_id, gen_random_uuid(), 'accepted');
   RETURN NEW;
 END;
-$;
+$$;
 
 REVOKE ALL ON FUNCTION app_private.audit_academic_change() FROM PUBLIC, anon, authenticated;
 
@@ -292,13 +292,13 @@ CREATE FUNCTION app_private.actor_can_manage_student(p_student_profile_id uuid)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
-AS $
+AS $$
   SELECT EXISTS (
     SELECT 1 FROM public.student_profiles AS sp
     WHERE sp.id = p_student_profile_id
       AND app_private.actor_has_role(sp.institution_id, sp.branch_id, ARRAY['admin','admissions']::public.app_role[])
   );
-$;
+$$;
 
 REVOKE ALL ON FUNCTION app_private.actor_can_manage_student(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION app_private.actor_can_manage_student(uuid) TO authenticated;
