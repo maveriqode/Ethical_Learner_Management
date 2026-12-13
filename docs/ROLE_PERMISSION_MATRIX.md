@@ -84,8 +84,8 @@ Before turning this matrix into policies, approve the super-admin break-glass mo
 | Assignment submissions and attempts | Break-glass only | Scoped oversight | — | — | Assigned batch read/grade/feedback | Own attempts, files, requests and published reviews only |
 | Deadline/resubmission requests | Break-glass audit | Scoped exception review | — | — | Assigned batch decide within policy | Request own only |
 | Academic appeal | Break-glass audit | Independent scoped reviewer | — | — | Assigned reviewer only when not original grader | Appeal own published result; read own outcome |
-| Guardian relationship/consent | Audited support only | Scoped verify/manage | Admissions verify at intake if assigned | — | No guardian contact/consent by default | Own, and may authorize specific guardian access where legally/operationally valid |
-| Guardian delegated view | No blanket access | Review/revoke within scope | Application-only when assigned | Invoice scope only if explicitly granted | No access unless separately approved and needed | Student's own access remains intact |
+| Guardian relationship/consent | Audited support only | Scoped verify/manage | Admissions verify at intake if assigned | — | No guardian contact/consent by default | No current guardian delegation or guardian account access; learner data remains self-only |
+| Guardian delegated view | No blanket access | Review/revoke within scope | Application-only when assigned | Invoice scope only if explicitly granted | Not implemented; no guardian access is currently granted | Student's own access remains intact |
 | Identity/accommodation data | Break-glass audited | Minimum designated admin | Intake verification only | — | Only individually granted need-to-know access | Own permitted records |
 | GST/tax configuration | Audited support | Scoped manage after approval | — | Scoped configure/reconcile | — | Own issued invoice tax summary only |
 | Payment gateway configuration | — | Scoped request/approve | — | Scoped request/reconcile | — | — |
