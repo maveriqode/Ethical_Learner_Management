@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Activity, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, ClipboardCheck, CreditCard, FileBadge, FileText, GraduationCap, LayoutDashboard, Menu, MessageSquare, MoreHorizontal, Plus, Settings2, ShieldCheck, Users, Video, Wallet, X, Clock3, LogOut, Shield } from "lucide-react";
+import { Activity, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, ClipboardCheck, FileBadge, FileText, GraduationCap, LayoutDashboard, Menu, MessageSquare, MoreHorizontal, Plus, Settings2, ShieldCheck, Users, Video, Wallet, X, Clock3, LogOut, Shield } from "lucide-react";
 import { AuthExperience } from "./AuthExperience";
 import AccessManagement from "./AccessManagement";
 import AcademicOperations from "./AcademicOperations";
 import OperationsWorkspace from "./OperationsWorkspace";
 import StudentPortal from "./StudentPortal";
 import MentorPortal from "./MentorPortal";
+import WorkspaceOverview from "./WorkspaceOverview";
 import type { AccessContext } from "./lib/tenant-security";
 import type { User } from "@supabase/supabase-js";
 
@@ -28,12 +29,7 @@ const descriptions: Record<string,string> = {
   Reports:"Explore academic, operational and finance reports.",
   Settings:"Manage institution configuration and access controls.",
 };
-const stats = [
-  { label:"Active learners", icon:GraduationCap, tone:"violet", note:"Learner directory" },
-  { label:"New applications", icon:FileText, tone:"blue", note:"Admissions pipeline" },
-  { label:"Attendance today", icon:ClipboardCheck, tone:"green", note:"Today's sessions" },
-  { label:"Fees collected", icon:CreditCard, tone:"amber", note:"Current period" },
-];
+
 
 export default function App() {
   return <AuthExperience>{({user,access,logout,navigate})=><ManagementShell user={user} access={access} logout={logout} navigate={navigate}/>}</AuthExperience>;
@@ -65,7 +61,7 @@ function ManagementShell({user,access,logout,navigate}:{user:User;access:AccessC
         <div className="preview-notice"><i/>PRODUCT FOUNDATION <span>/</span> Academic modules · Branch-scoped access · Database configuration required</div>
         {isHome ? <>
           <section className="welcome-row"><div><p className="eyebrow">INSTITUTION OVERVIEW</p><h1>Good morning <span>✦</span></h1><p className="welcome-subtitle">Here’s the operational overview for your workspace.</p></div><div className="date-chip"><CalendarDays size={16}/>{today}</div></section>
-          <section className="stat-grid">{stats.map(({label,icon:Icon,tone,note})=><article className="stat-card" key={label}><div className="stat-top"><span>{label}</span><i className={tone}><Icon size={18}/></i></div><strong className="stat-value">—</strong><span className="stat-foot">{note} · Connect data to view</span></article>)}</section>
+          <WorkspaceOverview access={access}/>
           <section className="content-grid">
             <article className="panel"><div className="panel-heading"><div><p className="eyebrow">WORKSPACE HEALTH</p><h2>Operations snapshot</h2></div><span className="progress-label">Preview</span></div><div className="snapshot-empty"><div className="snapshot-graphic"><div/><Activity size={25}/></div><h3>Your workspace is ready to take shape</h3><p>When the database is connected, this area will show learner growth, attendance and fee trends.</p><button className="text-action" onClick={()=>go("Courses & batches")}>Explore workspace modules <ArrowUpRight size={15}/></button></div></article>
             <article className="panel"><div className="panel-heading"><div><p className="eyebrow">IMPLEMENTATION</p><h2>Build progress</h2></div><span className="progress-label">Local preview</span></div><div className="progress-meta"><strong>Phase 1B / 1C foundation</strong><span>Not production enabled</span></div><div className="check-list"><div><CheckCircle2/><span>Tenant security migration authored</span><small>Local only</small></div><div><CheckCircle2/><span>RLS and invitation tests authored</span><small>Pending run</small></div><div><Clock3/><span>Auth email delivery and hosted configuration</span><small>Blocked</small></div><div><Clock3/><span>Education modules and live data</span><small>Preview</small></div></div></article>
