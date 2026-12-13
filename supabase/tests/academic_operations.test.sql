@@ -1,6 +1,6 @@
 BEGIN;
 RESET ROLE;
-SELECT plan(92);
+SELECT plan(94);
 
 SELECT has_table('public','admission_enquiries','admission_enquiries table exists');
 SELECT has_table('public','admission_applications','admission_applications table exists');
@@ -113,6 +113,9 @@ SELECT ok(position('attendance_correction_requires_locked_session' in pg_get_fun
 SELECT ok(position('correction_requester_cannot_review' in pg_get_functiondef('public.review_attendance_correction(uuid,boolean,text)'::regprocedure))>0,'correction requester cannot review their own request');
 SELECT ok(EXISTS(SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='attendance_correction_one_pending_per_record'),'only one pending correction can exist per attendance record');
 SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.attendance_records'::regclass AND conname='attendance_record_correction_shape'),'attendance correction audit metadata is all-or-none');
+
+SELECT ok(position('NEW.reviewed_by := auth.uid()' in pg_get_functiondef('app_private.guard_admission_application_review()'::regprocedure))>0,'admission reviewer identity is assigned by the database trigger');
+SELECT ok(position('NEW.reviewed_at := statement_timestamp()' in pg_get_functiondef('app_private.guard_admission_application_review()'::regprocedure))>0,'admission review timestamp is server-generated and cannot be backdated');
 
 SELECT * FROM finish();
 ROLLBACK;
