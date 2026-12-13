@@ -102,11 +102,11 @@ export default function AcademicOperations({ module, user, access, onBack }: Pro
     finally { setSaving(false); }
   }
 
+  const canManageAdmissions = Boolean(scope&&access?.memberships.some(m=>m.institutionId===scope.institutionId&&m.membershipStatus==="active"&&m.roles.some(r=>["admin","admissions"].includes(r.role)&&r.status==="active")));
   const canManageCourses = Boolean(scope&&access?.memberships.some(m=>m.institutionId===scope.institutionId&&m.membershipStatus==="active"&&m.roles.some(r=>r.role==="admin"&&r.status==="active")));
   const canCreate = module === "Admissions" && canManageAdmissions || module === "Courses & batches" && canManageCourses;
   const canCreateBatch = module==="Courses & batches"&&canManageAdmissions;
-  const canManageMentors = Boolean(scope&&access?.memberships.some(m=>m.institutionId===scope.institutionId&&m.membershipStatus==="active"&&m.roles.some(r=>r.role==="admin"&&r.status==="active")));
-  const canManageAdmissions = Boolean(scope&&access?.memberships.some(m=>m.institutionId===scope.institutionId&&m.membershipStatus==="active"&&m.roles.some(r=>["admin","admissions"].includes(r.role)&&r.status==="active")));
+  const canManageMentors = canManageCourses;
   const canCreateAttendanceSession = canManageAdmissions;
   const canMarkAttendance = Boolean(scope&&access?.memberships.some(m=>m.institutionId===scope.institutionId&&m.membershipStatus==="active"&&m.roles.some(r=>["admin","admissions","mentor"].includes(r.role)&&r.status==="active")));
   async function submitAttendance(e:FormEvent){
