@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run --environment jsdom",
     "test:edge-security": "node scripts/test-edge-security.mjs",
-    "test:security": "supabase test db supabase/tests/tenant_security_foundation.test.sql supabase/tests/academic_operations.test.sql supabase/tests/admission_application_submission.test.sql supabase/tests/platform_governance_settings.test.sql supabase/tests/branch_scoped_learner_picker.test.sql supabase/tests/operations_modules.test.sql supabase/tests/user_login_identifiers.test.sql supabase/tests/initial_admin_onboarding.test.sql supabase/tests/staging_user_provisioning.test.sql && node scripts/test-disabled-invitation-rpcs.mjs"
+    "test:security": "supabase test db supabase/tests/tenant_security_foundation.test.sql supabase/tests/academic_operations.test.sql supabase/tests/admission_application_submission.test.sql supabase/tests/platform_governance_settings.test.sql supabase/tests/branch_scoped_learner_picker.test.sql supabase/tests/academic_catalog_lifecycle.test.sql supabase/tests/operations_modules.test.sql supabase/tests/user_login_identifiers.test.sql supabase/tests/initial_admin_onboarding.test.sql supabase/tests/staging_user_provisioning.test.sql && node scripts/test-disabled-invitation-rpcs.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
