@@ -1,3 +1,41 @@
+-- Revoke outstanding staff invitations so old emailed links cannot bypass direct credentials.
+WITH revoked AS MATERIALIZED (
+  UPDATE public.invitations
+  SET status='revoked', revoked_at=statement_timestamp()
+  WHERE requested_role IN ('admissions','finance','mentor','student')
+    AND status IN ('delivery_pending','delivery_failed','sent')
+  RETURNING id,institution_id,branch_id,requested_by,target_user_id,request_id,membership_id
+),
+revoke_memberships AS (
+  UPDATE public.institution_memberships im
+  SET status='revoked',revoked_at=statement_timestamp(),updated_at=statement_timestamp()
+  FROM revoked r
+  WHERE im.id=r.membership_id AND im.status='invited'
+  RETURNING im.id
+),
+revoke_branch_memberships AS (
+  UPDATE public.branch_memberships bm
+  SET status='revoked',revoked_at=statement_timestamp(),updated_at=statement_timestamp()
+  FROM revoked r
+  WHERE bm.institution_membership_id=r.membership_id AND bm.status='invited'
+  RETURNING bm.id
+),
+provisioning AS (
+  INSERT INTO public.provisioning_events(
+    institution_id,branch_id,actor_user_id,subject_user_id,invitation_id,event_type
+  )
+  SELECT institution_id,branch_id,requested_by,target_user_id,id,'invitation_revoked'
+  FROM revoked
+  RETURNING id
+)
+INSERT INTO public.audit_events(
+  institution_id,branch_id,actor_user_id,action,entity_type,entity_id,request_id,outcome,reason_code
+)
+SELECT institution_id,branch_id,requested_by,'staff.invitation_revoked',
+       'invitation',id,request_id,'rejected',NULL
+FROM revoked
+ON CONFLICT DO NOTHING;
+
 -- Direct institution-managed credentials with mandatory first-login password change.
 -- Accounts remain without active tenant membership until the first-login password
 -- change is completed by the authenticated account owner.
