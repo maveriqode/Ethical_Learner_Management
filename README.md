@@ -2,7 +2,11 @@
 
 An independent education management system for Ethical Learner. This repository is separate from the public website and its admin panel and uses its own Supabase project.
 
-## Phase 1D status (draft)\n\nA draft core academic operations slice is available on the Phase 1D feature branch: branch-scoped admissions, learner directory, courses, mentor directory and attendance session screens; supporting tenant-aware migration, RLS policies, typed data services and pgTAP schema assertions. This draft has not yet been executed through the local build/security suite and is not production-ready. See [Phase 1D status](docs/PHASE_1D_STATUS.md). Do not apply its migration to hosted Supabase before local validation, independent security review and explicit release approval.\n\n## Phase 1B / 1C status
+## Phase 1D status (draft)
+
+A draft core academic operations slice is available on the Phase 1D feature branch: branch-scoped admissions, learner directory, courses, mentor directory and attendance session screens; supporting tenant-aware migration, RLS policies, typed data services and pgTAP schema assertions. This draft has not yet been executed through the local build/security suite and is not production-ready. See [Phase 1D status](docs/PHASE_1D_STATUS.md). Do not apply its migration to hosted Supabase before local validation, independent security review and explicit release approval.
+
+## Phase 1B / 1C status
 
 The repository includes the local-only tenant and authorization foundation, a new-user and existing-account invitation acceptance path, sign-in/password recovery, session validation/logout, and an access-management preview backed by caller-JWT Edge Functions and RLS. The second migration and UI have been verified only in the disposable local PostgreSQL/Supabase stack and automated component/security tests. Auth email delivery is provider-dependent; existing confirmed accounts must be notified out of band because no invitation email was sent for them. This remains a foundation, not a complete production management system. Student provisioning is blocked until approved admissions conversion exists. Hosted Supabase and the existing Ethical Learner website/admin have not been changed. Review [Phase 1B onboarding decision](docs/PHASE_1B_ONBOARDING_DECISION.md), [database architecture](docs/DATABASE_ARCHITECTURE.md), [readiness checklist](docs/PHASE_1B_READINESS.md), and [security notes](docs/SECURITY.md).
 
