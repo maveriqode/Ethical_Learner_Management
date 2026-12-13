@@ -105,7 +105,7 @@ export function AuthExperience({ children }: { children: (state: AuthRenderState
   if(!session)return <LoginScreen unavailable={!isSupabaseConfigured}/>;
   if(!accessReady)return <AuthCard><div className="auth-form-wrap auth-loading"><LoaderCircle className="spin"/><p>Checking institution permissions…</p></div></AuthCard>;
   if(page==="bootstrap")return <>{children({user:session.user,access,logout,navigate:go,refreshAccess})}</>;
-  const hasActiveAccess=Boolean(access?.platformRoles.some(r=>r.role==="super_admin"&&r.status==="active")||access?.memberships.some(m=>m.membershipStatus==="active"&&m.roles.some(r=>r.status==="active")));
+  const hasActiveAccess=Boolean(access?.platformRoles?.some(r=>r.role==="super_admin"&&r.status==="active")||access?.memberships.some(m=>m.membershipStatus==="active"&&m.roles.some(r=>r.status==="active")));
   if(!hasActiveAccess)return <AccessPending user={session.user} logout={logout}/>;
   if(page==="access")return <>{children({user:session.user,access,logout,navigate:go,refreshAccess})}</>;
   return <>{children({user:session.user,access,logout,navigate:go,refreshAccess})}</>;
