@@ -30,7 +30,7 @@ export async function getStaffInvitationStatus(invitationId: string) {
 
 export async function requestStaffInvitation(input: {
   requestId: string; institutionId: string; branchId?: string | null; email: string;
-  role: Extract<AppRole, "admissions" | "finance" | "mentor">;
+  role: Extract<AppRole, "admissions" | "finance" | "mentor" | "student">;
 }) {
   return getSupabaseClient().functions.invoke<{ invitationId: string; status: string; emailSent?: boolean }>("provision-invitation", {
     body: { ...input, branchId: input.branchId ?? null },
