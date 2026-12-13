@@ -5,7 +5,7 @@ import pg from "pg";
 const cliEntrypoint = fileURLToPath(new URL("../node_modules/supabase/dist/supabase.js", import.meta.url));
 const statusText = execFileSync(process.execPath, [cliEntrypoint, "status", "--output", "json"], { encoding: "utf8" });
 const dbUrl = JSON.parse(statusText).DB_URL;
-if (!dbUrl || !new URL(dbUrl).hostname.match(/^(127\\.0\\.0\\.1|localhost)$/)) {
+if (!dbUrl || !["127.0.0.1", "localhost"].includes(new URL(dbUrl).hostname)) {
   throw new Error("Refusing invitation-RPC policy check unless Supabase CLI reports a local database URL");
 }
 
