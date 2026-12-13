@@ -20,8 +20,9 @@ describe("rupee amount helpers", () => {
     }
   });
 
-  it("rejects values outside the safe integer range", () => {
-    expect(() => toMinorUnits("999999999999.99")).toThrow();
+  it("accepts the maximum supported amount and rejects values beyond the input range", () => {
+    expect(toMinorUnits("999999999999.99")).toBe(99999999999999);
+    expect(() => toMinorUnits("1000000000000")).toThrow();
   });
 
   it("formats paise as a currency amount", () => {
