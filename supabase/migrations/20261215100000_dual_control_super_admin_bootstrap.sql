@@ -49,8 +49,8 @@ set search_path = pg_catalog, public, app_private
 as $$
 declare
   v_request app_private.super_admin_bootstrap%rowtype;
-  v_devansh constant uuid := '4b04643b-0592-4a31-b722-3a86bfbe88d1';
-  v_maveriqode constant uuid := '1b53c66d-1fe2-4c33-8008-bf27b2974d8c';
+  v_devansh constant uuid := '4b04643b-0592-4a31-b722-3a86bfbe88d1'::uuid;
+  v_maveriqode constant uuid := '1b53c66d-1fe2-4c33-8008-bf27b2974d8c'::uuid;
 begin
   if p_actor is null or p_action not in ('request', 'approve', 'status') then
     raise exception 'invalid_request' using errcode = '22023';
