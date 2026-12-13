@@ -152,10 +152,10 @@ export default function AcademicOperations({ module, user, access, onBack }: Pro
     try{
       const session=attendance.find(x=>x.id===sessionId);if(!session)throw new Error("Selected attendance session was not found.");
       const db=getSupabaseClient();
-      const {data:enrollmentRows,error:enrollmentError}=await db.from("enrollments").select("student_profile_id,starts_at,ends_at").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).eq("batch_id",session.batch_id).eq("status","active");
+      const {data:enrollmentRows,error:enrollmentError}=await db.from("enrollments").select("student_profile_id,starts_at,ends_at").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).eq("batch_id",session.batch_id).in("status",["active","completed"]);
       if(enrollmentError)throw enrollmentError;
-      const now=Date.now();
-      const ids=[...new Set((enrollmentRows??[]).filter(x=>new Date(x.starts_at).getTime()<=now&&(!x.ends_at||new Date(x.ends_at).getTime()>now)).map(x=>x.student_profile_id))];
+      const sessionAt=new Date(session.starts_at).getTime();
+      const ids=[...new Set((enrollmentRows??[]).filter(x=>new Date(x.starts_at).getTime()<=sessionAt&&(!x.ends_at||new Date(x.ends_at).getTime()>sessionAt)).map(x=>x.student_profile_id))];
       if(!ids.length){setAttendanceRoster([]);return;}
       const [profiles,existing]=await Promise.all([
         db.from("student_profiles").select("id,display_name").in("id",ids).order("display_name"),
