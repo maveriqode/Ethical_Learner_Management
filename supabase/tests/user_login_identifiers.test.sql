@@ -12,12 +12,13 @@ SELECT ok(
   'active role assignment receives a generated Admin ID'
 );
 
+SELECT set_config('test.expected_login_id',(SELECT login_id FROM app_private.user_login_ids WHERE user_id='a1000000-0000-4000-8000-000000000001'),true);
 SELECT set_config('request.jwt.claims','{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
 
 SELECT is(
   public.get_my_login_id(),
-  (SELECT login_id FROM app_private.user_login_ids WHERE user_id='a1000000-0000-4000-8000-000000000001'),
+  current_setting('test.expected_login_id'),
   'authenticated user can retrieve only their own Admin ID'
 );
 SELECT ok(NOT has_table_privilege('authenticated','app_private.user_login_ids','SELECT'),
