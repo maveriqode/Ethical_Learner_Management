@@ -42,7 +42,7 @@ SELECT ok(
   EXISTS (SELECT 1 FROM pg_catalog.pg_policies
           WHERE schemaname = 'public'
             AND tablename = 'audit_events'
-            AND policyname = 'audit_events_platform_read'
+            AND policyname = 'audit_events_read_platform_or_tenant'
             AND roles @> ARRAY['authenticated']::name[]),
   'Platform audit read policy is limited to authenticated sessions and Super Admin predicate'
 );
@@ -51,7 +51,7 @@ SELECT ok(
   (SELECT qual ILIKE '%actor_is_super_admin%'
    FROM pg_catalog.pg_policies
    WHERE schemaname = 'public' AND tablename = 'audit_events'
-     AND policyname = 'audit_events_platform_read'),
+     AND policyname = 'audit_events_read_platform_or_tenant'),
   'Platform audit policy checks the active Super Admin predicate'
 );
 
