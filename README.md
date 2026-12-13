@@ -4,7 +4,7 @@ A tenant-scoped education management platform for institutions, with separate Su
 
 ## Current product scope
 
-The feature branch contains:
+The staging/client-demo branch contains:
 - Super Admin institution lifecycle and platform access controls.
 - Institution Admin workspace with institution-scoped user and access management, a live module directory and direct workflow shortcuts.
 - Admissions enquiries/applications, learner directory, courses, batches, mentor assignments and attendance.
@@ -13,21 +13,21 @@ The feature branch contains:
 - Live-class scheduling metadata, certificates, announcements and branch-scoped reporting.
 - Audit-backed role and tenant boundaries enforced by PostgreSQL RLS and trusted Edge Functions.
 
-External payment collection, card storage, email/SMS/push delivery, video-provider provisioning, certificate signing/public verification, file attachment uploads, guardian self-service and external identity/consent integrations are not enabled. See the phase and security documents for exact workflow boundaries.
+**Important workflow boundary:** External payment collection, card storage, email/SMS/push delivery, video-provider provisioning, certificate signing/public verification, file attachment uploads, guardian self-service and external identity/consent integrations are not enabled. Do not represent these as production-ready capabilities. See [Launch readiness](docs/LAUNCH_READINESS.md), phase and security documents for exact boundaries.
 
 ## Role-based sign-in
 
-The sign-in screen presents separate portals for Super Admin, Institute Admin, Student, Mentor/Teacher, Admissions and Finance. Users select the portal matching their account, then sign in with their Login ID and password. After authentication, the app checks the selected portal against the account's active server-provided role assignment. This selection cannot grant permissions; PostgreSQL RLS and trusted server-side access context remain authoritative. Accounts with a temporary password can complete the mandatory first-login password change before the role check is applied.
+The sign-in screen presents separate portals for Super Admin, Institute Admin, Student, Mentor/Teacher, Admissions and Finance. Users select the portal matching their account, then sign in with their Login ID and password. After authentication, the app checks the selected portal against the account's active server-provided role assignment. This selection cannot grant permissions; PostgreSQL RLS and trusted server-side access context remain authoritative. Accounts with a temporary password complete the mandatory first-login password change before entering their workspace.
 
 ## Account onboarding
 
 ### Institution Admin
 
-The first Institution Admin uses the platform-controlled activation flow: one-time activation code, email OTP verification, password setup and server-side activation. Existing Admin ID + password sign-in remains supported.
+The first Institution Admin uses the platform-controlled activation flow: one-time activation code, verified email OTP, password setup and server-side activation. Existing Admin ID + password sign-in remains supported.
 
-### Staff and learner accounts
+### Staff and learner accounts (staging only)
 
-Staff and learner accounts are created directly by an authorized administrator from **User Management**:
+Authorized administrators create staff and learner accounts directly from **User Management**:
 - Super Admin can provision institution-scoped roles across active institutions.
 - Institution Admin can create Admissions, Finance, Teacher/Mentor and Student accounts only within their own institution. They cannot create another Institution Admin.
 - The system generates a Login ID and a temporary password. No invitation or password email is sent.
@@ -35,13 +35,18 @@ Staff and learner accounts are created directly by an authorized administrator f
 - Temporary passwords are shown once to the administrator and are not stored in application tables or sent by email.
 - Mentor and Student accounts require a valid active branch.
 
-See [direct account provisioning](docs/USER_ACCOUNT_PROVISIONING.md).
+See [direct account provisioning](docs/USER_ACCOUNT_PROVISIONING.md). This is a staging-only workflow and must not be deployed to production without a separately approved design and security review.
 
 ## Local setup
 
 Requirements: Node.js 22+, npm, and Docker Desktop if you want to run the local Supabase stack.
 
-1. Clone the repository and switch to `feature/institution-admin-dashboard` for the latest integrated staging UI. This branch includes the role-based login and Student, Mentor, Admissions, Finance and Institution Admin workspace updates.
+1. Clone the repository and switch to the integrated staging branch:
+   ```powershell
+   git fetch origin
+   git switch --track origin/staging/client-demo
+   ```
+   If the branch is already local, run `git switch staging/client-demo`.
 2. Install dependencies:
    ```powershell
    npm ci
@@ -75,7 +80,7 @@ npm run test:security
 npx supabase stop
 ```
 
-The GitHub Actions validation also runs the disposable Supabase migration, pgTAP and concurrency suite. Passing automated tests is not a substitute for manual browser/mobile E2E, accessibility, load, penetration or independent security review.
+Passing automated tests is not a substitute for manual browser/mobile E2E, accessibility, load, penetration or independent security review. Use the role-by-role checklist in [Launch readiness](docs/LAUNCH_READINESS.md).
 
 ## Supabase environments
 
@@ -88,30 +93,12 @@ The GitHub Actions validation also runs the disposable Supabase migration, pgTAP
 
 ## Vercel preview
 
-Vercel project: `ethical-learner-management-preview`.
+Vercel preview project: `ethical-learner-management-preview` (Vite; install `npm ci`; build `npm run build`; output `dist`). Preview environment variables are `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
 
-- Framework: Vite
-- Install: `npm ci`
-- Build: `npm run build`
-- Output: `dist`
-- Preview environment variables: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`
-
-The latest feature preview redeployment has been blocked by Vercel's daily deployment API quota. The existing preview alias may point to older code; use the local workflow above for the next round of testing until a fresh preview deployment is available.
+A fresh preview for `staging/client-demo` was not present at the last deployment check. A previous deployment attempt was blocked by Vercel's daily deployment API quota. Do not treat an older preview alias as the current staging build; use local staging until the fresh preview is verified.
 
 ## Security and release boundary
 
-Authorization must be enforced by PostgreSQL RLS and trusted server-side role-management functions. User-editable metadata is not an authority source. Review [security notes](docs/SECURITY.md), [database architecture](docs/DATABASE_ARCHITECTURE.md), and [account provisioning](docs/USER_ACCOUNT_PROVISIONING.md).
+Authorization must be enforced by PostgreSQL RLS and trusted server-side role-management functions. User-editable metadata is not an authority source. Review [security notes](docs/SECURITY.md), [database architecture](docs/DATABASE_ARCHITECTURE.md), [account provisioning](docs/USER_ACCOUNT_PROVISIONING.md), and [launch readiness](docs/LAUNCH_READINESS.md).
 
-This branch is for staging and local validation. It has not been merged into the production branch and must not be treated as production release approval. Browser/mobile E2E, accessibility, load, penetration, independent security and DPDP/legal reviews remain separate release gates.
-
-
-## Current staging demo branch
-
-The integrated role experience is available on `staging/client-demo` (kept separate from `main`). It includes:
-
-- Separate sign-in destinations for Super Admin, Institution Admin, Student, Mentor/Teacher, Admissions and Finance.
-- Administrator-created Login ID + temporary password onboarding for staff and learners, with mandatory password change at first login.
-- Dedicated Student, Mentor, Admissions and Finance workspaces.
-- Institution Admin operational overview with module navigation and access/user management shortcuts.
-
-This branch is for staging review only. Do not promote it to production until the institution's role-by-role acceptance checks are complete. Production `main` and production Supabase remain untouched.
+This branch is for staging and local validation only. It has not been approved for production release. Do not merge it into `main`, deploy production, or apply staging-only database changes to production without explicit owner approval. Production `main` and production Supabase remain untouched.
