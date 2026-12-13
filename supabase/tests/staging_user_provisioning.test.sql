@@ -63,19 +63,19 @@ SELECT ok(
 );
 
 SELECT ok(
-  has_function_privilege('service_role','app_private.create_pending_staging_user(uuid,uuid,uuid,public.app_role,text,uuid)','EXECUTE'),
+  has_function_privilege('service_role','public.create_pending_staging_user(uuid,uuid,uuid,public.app_role,text,uuid)','EXECUTE'),
   'only the server-side service role can create pending first-login accounts'
 );
 SELECT ok(
-  NOT has_function_privilege('authenticated','app_private.create_pending_staging_user(uuid,uuid,uuid,public.app_role,text,uuid)','EXECUTE'),
+  NOT has_function_privilege('authenticated','public.create_pending_staging_user(uuid,uuid,uuid,public.app_role,text,uuid)','EXECUTE'),
   'browser users cannot create or alter pending provisioning records'
 );
 SELECT ok(
-  has_function_privilege('service_role','app_private.complete_staging_user_first_login(uuid)','EXECUTE'),
+  has_function_privilege('service_role','public.complete_staging_user_first_login(uuid)','EXECUTE'),
   'the trusted first-login handler can activate the pending account after password change'
 );
 SELECT ok(
-  NOT has_function_privilege('authenticated','app_private.complete_staging_user_first_login(uuid)','EXECUTE'),
+  NOT has_function_privilege('authenticated','public.complete_staging_user_first_login(uuid)','EXECUTE'),
   'users cannot directly activate their own pending tenant role'
 );
 SELECT ok(
@@ -83,7 +83,7 @@ SELECT ok(
   'pending provisioning records remain private from browser clients'
 );
 SELECT ok(
-  has_function_privilege('service_role','app_private.get_staging_user_login_id(uuid)','EXECUTE'),
+  has_function_privilege('service_role','public.get_staging_user_login_id(uuid)','EXECUTE'),
   'server-side provisioning can retrieve the generated Login ID'
 );
 
