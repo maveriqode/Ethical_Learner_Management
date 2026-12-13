@@ -35,7 +35,7 @@ jobs:
           git add package-lock.json
           if ! git diff --cached --quiet; then
             git commit -m "chore: refresh patched dependency lockfile [skip ci]"
-            git push origin "HEAD:\${{ github.head_ref }}"
+            git push origin "HEAD:${{ github.head_ref }}"
           fi
       - run: npm ci
       - name: Report dependency security advisories
