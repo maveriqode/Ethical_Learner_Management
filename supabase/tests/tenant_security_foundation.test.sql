@@ -1,5 +1,5 @@
 begin;
-select plan(76);
+select plan(93);
 
 -- Synthetic identities only. These fixtures live in the disposable local DB and roll back.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -256,6 +256,58 @@ select throws_ok(
 );
 reset role;
 select is((select count(*)::int from public.audit_events where entity_id=current_setting('test.existing_invitation_id')::uuid and action='invitation.acceptance_rejected' and outcome='rejected'),1,'known identity mismatch is audited once without changing the invitation');
+
+
+reset role;
+insert into public.fee_invoices(id,institution_id,branch_id,student_profile_id,invoice_number,currency,subtotal_minor,tax_minor,created_by)
+values
+ ('aaaaaaaa-4000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-2000-4000-8000-000000000003','INV-TEST-001','INR',10000,0,'30000000-0000-4000-8000-000000000001'),
+ ('aaaaaaaa-4000-4000-8000-000000000002','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-2000-4000-8000-000000000003','INV-TEST-002','INR',10000,0,'30000000-0000-4000-8000-000000000001');
+select set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+set local role authenticated;
+select is(public.create_fee_invoice_installments(
+ 'aaaaaaaa-4000-4000-8000-000000000001',
+ '[{"installment_no":1,"amount_minor":3000,"due_date":"2027-01-01"},{"installment_no":2,"amount_minor":3000,"due_date":"2027-02-01"},{"installment_no":3,"amount_minor":4000,"due_date":"2027-03-01"}]'::jsonb
+),3,'finance can create an installment schedule whose total matches the invoice');
+select is((select sum(amount_minor)::bigint from public.fee_invoice_installments where invoice_id='aaaaaaaa-4000-4000-8000-000000000001'),10000::bigint,'installment schedule equals the invoice total');
+select is(public.issue_fee_invoice('aaaaaaaa-4000-4000-8000-000000000001'),true,'finance can issue an invoice with its schedule');
+insert into public.fee_receipts(institution_id,branch_id,invoice_id,amount_minor,currency,method,reference_note,status,recorded_by)
+values('aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-4000-4000-8000-000000000001',3500,'INR','upi_manual','TEST-RECEIPT-001','recorded','30000000-0000-4000-8000-000000000001');
+select is((select paid_minor from public.fee_invoice_installments where invoice_id='aaaaaaaa-4000-4000-8000-000000000001' and installment_no=1),3000::bigint,'first receipt fully allocates installment one');
+select is((select paid_minor from public.fee_invoice_installments where invoice_id='aaaaaaaa-4000-4000-8000-000000000001' and installment_no=2),500::bigint,'first receipt partially allocates installment two');
+insert into public.fee_receipts(institution_id,branch_id,invoice_id,amount_minor,currency,method,reference_note,status,recorded_by)
+values('aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-4000-4000-8000-000000000001',6500,'INR','bank_transfer','TEST-RECEIPT-002','recorded','30000000-0000-4000-8000-000000000001');
+select is((select paid_minor from public.fee_invoice_installments where invoice_id='aaaaaaaa-4000-4000-8000-000000000001' and installment_no=2),3000::bigint,'second receipt completes installment two');
+select is((select paid_minor from public.fee_invoice_installments where invoice_id='aaaaaaaa-4000-4000-8000-000000000001' and installment_no=3),4000::bigint,'second receipt completes installment three');
+select is((select status from public.fee_invoices where id='aaaaaaaa-4000-4000-8000-000000000001'),'paid','receipt ledger marks invoice paid');
+select set_config('test.fee_refund_id',public.request_fee_refund('aaaaaaaa-4000-4000-8000-000000000001',4000,'course_withdrawal','Synthetic refund test')::text,true);
+select throws_ok(
+  $q$SELECT public.decide_fee_refund(current_setting('test.fee_refund_id')::uuid,true,'approved_after_review')$q$,
+  '42501','refund_requester_cannot_approve','refund requester cannot approve their own request'
+);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select is(public.decide_fee_refund(current_setting('test.fee_refund_id')::uuid,true,'approved_after_review'),'approved','different administrator can approve the refund');
+select set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select throws_ok(
+  $q$SELECT public.record_fee_refund(current_setting('test.fee_refund_id')::uuid,'REFUND-TEST-001')$q$,
+  '42501','refund_requester_cannot_process','refund requester cannot process their own refund'
+);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select lives_ok(
+  $q$SELECT public.record_fee_refund(current_setting('test.fee_refund_id')::uuid,'REFUND-TEST-001')$q$,
+  'independent administrator records manual refund evidence'
+);
+select is((select status from public.fee_refund_requests where id=current_setting('test.fee_refund_id')::uuid),'processed','manual refund evidence moves approved request to processed');
+select throws_ok(
+  $q$SELECT public.request_fee_refund('aaaaaaaa-4000-4000-8000-000000000001',6001,'overpayment','Over available balance')$q$,
+  '23514','refund_exceeds_available_receipts','refund cannot exceed net recorded receipts'
+);
+select set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select throws_ok(
+  $q$SELECT public.create_fee_invoice_installments('aaaaaaaa-4000-4000-8000-000000000002','[{"installment_no":1,"amount_minor":4000,"due_date":"2027-01-01"},{"installment_no":2,"amount_minor":5000,"due_date":"2027-02-01"}]'::jsonb)$q$,
+  '23514','installment_amounts_must_equal_invoice_total','installment schedule cannot understate invoice total'
+);
+select is((select count(*)::int from public.fee_invoice_installments where invoice_id='aaaaaaaa-4000-4000-8000-000000000002'),0,'invalid installment schedule leaves no partial rows');
 
 select * from finish();
 rollback;
