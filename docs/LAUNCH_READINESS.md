@@ -8,7 +8,7 @@
 - Supabase staging project: `nqautevgnztparltgcup`.
 - Production branch: `main` — no changes authorized.
 - Production Supabase — no staging-only migrations, Edge Functions, credentials or test data may be applied.
-- Vercel preview must be tied to the exact accepted staging commit. A stale preview alias is not evidence of a current release.
+- Latest read-only Vercel deployment inventory: preview `https://ethical-learner-management-preview-jbigtmy1t-maveriqode.vercel.app` is READY on staging commit `fb0bd74491935d2ca1801af76d0d074b7c52260b` (`Refresh finance launch readiness and staging role evidence`). This is newer than the older `a734266` preview, but still predates the latest staging provisioning-regression and launch-document commits (`34cefba` / `7123d03`); it is therefore not the exact current staging head. The preview project remains SSO-protected. Deploy the exact accepted staging SHA only after the final grouped regression suite passes and arrange client access deliberately. No production deployment was attempted.
 - Staging direct temporary-password onboarding is deliberately not the production Institution Admin onboarding flow.
 
 ## Implemented staging product areas
