@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(40);
+SELECT plan(42);
 
 SELECT has_table('public','fee_invoices');
 SELECT has_table('public','fee_receipts');
@@ -48,6 +48,9 @@ SELECT ok(has_function_privilege('authenticated','public.assign_mentor_to_batch(
 SELECT ok(has_function_privilege('authenticated','public.end_mentor_batch_assignment(uuid)','EXECUTE'),'authenticated may invoke guarded mentor assignment end RPC');
 
 SELECT ok((SELECT count(*)=1 FROM pg_policies WHERE schemaname='public' AND tablename='assessment_submissions' AND policyname='assessment_submissions_scoped_read' AND qual LIKE '%actor_can_access_batch%'),'mentor submission reads are batch-assignment scoped');
+
+SELECT ok((SELECT count(*)=1 FROM pg_trigger WHERE tgname='institution_announcement_fanout' AND NOT tgisinternal),'published announcements fan out to in-app notifications');
+SELECT ok((SELECT count(*)=1 FROM information_schema.columns WHERE table_schema='public' AND table_name='user_notifications' AND column_name='source_entity_id'),'notification source entity is stored for idempotency');
 
 SELECT * FROM finish();
 ROLLBACK;
