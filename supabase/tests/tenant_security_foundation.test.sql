@@ -372,7 +372,7 @@ select throws_ok(
   '42501','platform_super_admin_cannot_be_initial_tenant_admin','platform super-admin cannot self-assign as tenant admin'
 );
 select throws_ok(
-  $q$SELECT public.provision_institution_with_admin('demo-unconfirmed','Demo Unconfirmed','Asia/Kolkata','main','Main Branch','invitee@example.test')$q$,
+  $q$SELECT public.provision_institution_with_admin('demo-unconfirmed','Demo Unconfirmed','Asia/Kolkata','main','Main Branch','not-registered@example.test')$q$,
   '22023','initial_admin_must_have_confirmed_account','initial institution admin must have a confirmed Auth account'
 );
 select set_config('test.provisioned_payload',public.provision_institution_with_admin('demo-school','Demo School','Asia/Kolkata','main','Main Branch','admin-a@example.test')::text,true);
