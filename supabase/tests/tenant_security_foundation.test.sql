@@ -369,21 +369,21 @@ select throws_ok(
 select set_config('request.jwt.claims','{"sub":"50000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select throws_ok(
   $q$SELECT public.provision_institution_with_admin('demo-self','Demo Self','Asia/Kolkata','main','Main Branch','platform-admin@example.test')$q$,
-  '42501','platform_super_admin_cannot_be_initial_tenant_admin','platform super-admin cannot self-assign as tenant admin'
+  '22023','initial_admin_assignment_requires_verified_onboarding','inline administrator assignment is deferred to verified onboarding'
 );
 select throws_ok(
   $q$SELECT public.provision_institution_with_admin('demo-unconfirmed','Demo Unconfirmed','Asia/Kolkata','main','Main Branch','not-registered@example.test')$q$,
-  '22023','initial_admin_must_have_confirmed_account','initial institution admin must have a confirmed Auth account'
+  '22023','initial_admin_assignment_requires_verified_onboarding','unverified administrator assignment is deferred to verified onboarding'
 );
-select set_config('test.provisioned_payload',public.provision_institution_with_admin('demo-school','Demo School','Asia/Kolkata','main','Main Branch','admin-a@example.test')::text,true);
+select set_config('test.provisioned_payload',public.provision_institution_with_admin('demo-school','Demo School','Asia/Kolkata','main','Main Branch',NULL)::text,true);
 select set_config('test.provisioned_institution',(current_setting('test.provisioned_payload')::jsonb->>'institutionId'),true);
 select set_config('test.provisioned_branch',(current_setting('test.provisioned_payload')::jsonb->>'branchId'),true);
-select ok(length(current_setting('test.provisioned_institution'))>0,'platform super-admin provisions an institution with initial branch and admin');
+select ok(length(current_setting('test.provisioned_institution'))>0,'platform super-admin provisions an institution and initial branch before admin onboarding');
 select is((select status from public.institutions where id=current_setting('test.provisioned_institution')::uuid),'active','provisioned institution starts active');
 select is((select status from public.branches where id=current_setting('test.provisioned_branch')::uuid),'active','initial branch starts active');
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
-select is((select status from public.institution_memberships where institution_id=current_setting('test.provisioned_institution')::uuid and user_id='10000000-0000-4000-8000-000000000001'),'active','initial administrator receives active institution membership');
-select is((select role from public.role_assignments where institution_id=current_setting('test.provisioned_institution')::uuid and user_id='10000000-0000-4000-8000-000000000001' and scope_type='institution'),'admin'::public.app_role,'initial administrator receives institution-scoped admin role');
+select is((current_setting('test.provisioned_payload')::jsonb->>'adminAssignmentRequired')::boolean,true,'provisioning explicitly requires separate administrator onboarding');
+select is(current_setting('test.provisioned_payload')::jsonb->>'initialAdminUserId',NULL,'provisioning does not create or assign an administrator identity');
 select set_config('request.jwt.claims','{"sub":"50000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select set_config('test.provisioned_branch_two',public.create_institution_branch(current_setting('test.provisioned_institution')::uuid,'north-campus','North Campus',NULL)::text,true);
 select is((select status from public.branches where id=current_setting('test.provisioned_branch_two')::uuid),'active','super-admin can add an active branch');
