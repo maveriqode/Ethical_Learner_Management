@@ -1,39 +1,68 @@
-# Phase 1D — Core Academic Operations
+# Management OS — Phase 1D / 1E implementation status
 
-## Branch status
+## What is present on this feature branch
 
-This branch contains a reconstructed Phase 1D implementation slice based on the repository's Phase 1B tenant/auth foundation. The original Codex local commit could not be recovered through the GitHub connector, so this branch does not claim to contain that local commit or its reported 86-assertion result.
+### Authentication and tenant foundation
+- Independent institution/branch workspace, invitation-based onboarding, access management and caller-JWT Edge Function boundaries from the Phase 1B foundation.
+- Role model: super_admin, admin, admissions, finance, mentor, student. Role assignments are server-side and tenant/branch scoped.
+- The original Phase 1B/1C PRs remain separate; this branch is based on the Phase 1B auth foundation.
 
-## Included in this draft
+### Academic operations slice
+- Admissions enquiries/applications, courses, mentor profiles, batch schedules, attendance sessions/records, learner contacts and private document metadata.
+- Branch-scoped Admissions, Learners, Courses & Batches, Mentors & Staff and Attendance screens.
+- Typed service functions and admission audit triggers.
 
-- Tenant- and branch-scoped tables for admission enquiries/applications, courses, mentor profiles, batch schedules, attendance sessions/records, learner contacts, and private document metadata.
-- RLS enabled on every table, with policies delegating role and learner access checks to the existing app_private authorization helpers.
-- Admission enquiry/application lifecycle audit triggers writing to the existing append-only audit event stream.
-- Typed frontend services for admissions, courses and attendance reads.
-- Branch-scoped screens for Admissions, Learners, Courses & Batches, Mentors & Staff, and Attendance.
-- A pgTAP schema/RLS assertion file included in the security test command.
+### Additional operational modules
+- Assessments and submissions.
+- Fee invoices and manually recorded receipts in integer minor units (INR default); no card data or online gateway.
+- Live-class scheduling with provider-neutral metadata; no provider integration or meeting provisioning.
+- Draft learner certificates; issuance/revocation and public verification workflow are not complete.
+- Institution announcements and user notification inbox data model.
+- Branch-scoped operational record-count reports.
+- Dedicated module workspaces with create forms for assessment drafts, invoices, live-class sessions, certificate drafts and announcements.
 
-## Not yet verified
+### Security work added
+- RLS enabled for the additional tables.
+- Finance invoice visibility is limited to finance/admin and the learner who owns the profile.
+- Mentor assessment and live-class writes require access to the assigned batch.
+- Learner submissions are limited to the learner's own profile and a published assessment window; grading fields cannot be supplied by the learner.
+- Attendance record inserts/updates require an open session; locked sessions reject writes.
+- Announcements require an active role in the branch.
+- Notification reads are recipient-only.
+- pgTAP schema/RLS/policy checks are included in the security test script.
 
-The GitHub connector can write repository files but does not provide a local Node/Supabase execution environment in this workflow. Therefore the following have **not** been run against this branch here:
+## Still not complete
 
-- npm ci
-- npm run typecheck
-- npm test
-- npm run build
-- npm run test:security
-- supabase db lint --schema public,app_private --fail-on warning
-- Browser/mobile end-to-end checks
+- Admission application review/approval to student provisioning and enrollment.
+- Mentor assignment management UI and secure assignment lifecycle.
+- Full attendance roster loading, bulk marking, corrections, locking workflow and audit UI.
+- Fee plans, discounts, instalments, refund approvals, receipt reversal, reconciliation reports and payment gateway integration.
+- Student/mentor-facing portals and assessment submission/gradebook workflows.
+- Live-class provider credentials, secure meeting creation and attendance sync.
+- Certificate eligibility rules, approval, PDF generation, signing, revocation and public verification endpoint.
+- Email/SMS/push delivery provider integration, templates, preferences and delivery logs.
+- Full dashboard analytics, exports, filters and scheduled reports.
+- Platform super-admin console, institution provisioning and complete settings.
+- DPDP/legal review, child/guardian consent flows, retention and deletion workflows.
+- Accessibility, browser/mobile E2E, load and penetration tests.
 
-The new migration and test file require local execution and security review before merge. This is a draft review artifact, not a production-ready release.
+## Verification state
 
-## Explicit exclusions
+The GitHub connector used here can update repository files but cannot run this repository's local Node/Supabase toolchain. Consequently, none of the following are claimed as passing on the current branch:
+- `npm ci`
+- `npm run typecheck`
+- `npm test`
+- `npm run build`
+- `npm run test:security`
+- `supabase db lint --schema public,app_private --fail-on warning`
+- Browser/mobile end-to-end or penetration testing
 
-- No hosted Supabase migration, Auth setting, policy, grant, bucket, trigger, or Edge Function was changed or deployed.
-- No existing public Ethical Learner website/admin project was accessed or modified.
-- No payment provider, email/SMS provider, video provider, or live-class integration was enabled.
+Run these against a disposable local Supabase stack, review all migration behavior and fix all findings before merge. The migration set must not be applied to the hosted project until independent review and explicit release approval.
+
+## Explicit safety boundaries
+
+- No hosted Supabase migration/configuration, auth setting, storage bucket or Edge Function deployment was made.
+- The existing public Ethical Learner website/admin and its Supabase projects were not accessed or changed.
+- No paid provider, payment gateway, email/SMS service or video service was enabled.
 - No PR was merged and no production deployment was made.
-
-## Next verification gate
-
-Run the full local validation suite against a disposable Supabase stack, fix every migration/type/test failure, then extend the academic workflows with approved admission conversion, student provisioning, mentor assignment management, attendance marking/locking, and a live dashboard. Do not apply the migration to hosted Supabase before independent review and explicit release approval.
+- The original unpushed Codex local Phase 1D commit was not recovered; this branch contains a reconstructed implementation and does not claim the local reported test count.
