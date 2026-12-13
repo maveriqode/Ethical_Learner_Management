@@ -521,3 +521,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .dashboard-quick-actions button>svg:last-child{flex:0 0 auto}
 @media(max-width:1120px){.dashboard-main-grid{grid-template-columns:1fr}.dashboard-bottom-panel{align-items:flex-start;flex-direction:column}.dashboard-quick-actions{width:100%}}
 @media(max-width:650px){.dashboard-module-group>div{grid-template-columns:1fr}.dashboard-admin-actions{grid-template-columns:1fr}.dashboard-quick-actions{grid-template-columns:1fr}.dashboard-bottom-panel{padding:15px}.dashboard-modules-panel,.dashboard-security-panel{padding:15px}}
+
+
+.student-join-link,.mentor-join-link{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid rgba(112,96,232,.24);border-radius:8px;background:rgba(112,96,232,.08);color:#6d5ce7;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap;transition:background .18s ease,border-color .18s ease}
+.student-join-link:hover,.mentor-join-link:hover{background:rgba(112,96,232,.15);border-color:rgba(112,96,232,.42)}
