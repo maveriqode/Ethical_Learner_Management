@@ -6,9 +6,9 @@ A tenant-scoped education management platform for institutions, with separate Su
 
 The feature branch contains:
 - Super Admin institution lifecycle and platform access controls.
-- Institution Admin workspace with institution-scoped user and access management.
+- Institution Admin workspace with institution-scoped user and access management, a live module directory and direct workflow shortcuts.
 - Admissions enquiries/applications, learner directory, courses, batches, mentor assignments and attendance.
-- Student and mentor portals, assessments, submissions and grading.
+- Dedicated Student and Mentor portals, plus separate Admissions and Finance workspaces; assessments, submissions and grading.
 - Fee invoices, receipts, installment schedules and controlled refund workflows.
 - Live-class scheduling metadata, certificates, announcements and branch-scoped reporting.
 - Audit-backed role and tenant boundaries enforced by PostgreSQL RLS and trusted Edge Functions.
@@ -41,7 +41,7 @@ See [direct account provisioning](docs/USER_ACCOUNT_PROVISIONING.md).
 
 Requirements: Node.js 22+, npm, and Docker Desktop if you want to run the local Supabase stack.
 
-1. Clone the repository and switch to `feature/admin-activation-code-onboarding` for this staging workflow.
+1. Clone the repository and switch to `feature/institution-admin-dashboard` for the latest integrated staging UI. This branch includes the role-based login and Student, Mentor, Admissions, Finance and Institution Admin workspace updates.
 2. Install dependencies:
    ```powershell
    npm ci

@@ -69,7 +69,7 @@ export default function StudentPortal({user,logout}:Props){
   }
   async function markRead(id:string){const {error:e}=await getSupabaseClient().from("user_notifications").update({read_at:new Date().toISOString()}).eq("id",id);if(e){setError(e.message);return;}setNotifications(old=>old.map(n=>n.id===id?{...n,read_at:new Date().toISOString()}:n));}
   const unreadCount=notifications.filter(n=>!n.read_at).length;
-  const firstName=String(profile?.display_name??user.user_metadata?.display_name??"Learner").trim().split(/\\s+/)[0]||"Learner";
+  const firstName=String(profile?.display_name??user.user_metadata?.display_name??"Learner").trim().split(/\s+/)[0]||"Learner";
   const today=new Intl.DateTimeFormat("en-IN",{weekday:"long",day:"numeric",month:"long"}).format(new Date());
   const formatDate=(value:unknown)=>{if(!value)return "—";const date=new Date(String(value));return Number.isNaN(date.getTime())?String(value):new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short",year:"numeric"}).format(date);};
   const formatMoney=(minor:unknown,currency:unknown)=>{const amount=Number(minor);if(!Number.isFinite(amount))return "—";try{return new Intl.NumberFormat("en-IN",{style:"currency",currency:String(currency||"INR").toUpperCase(),maximumFractionDigits:2}).format(amount/100);}catch{return `₹${(amount/100).toFixed(2)}`;}};
