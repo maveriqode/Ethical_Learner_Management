@@ -62,12 +62,12 @@ export default function UserProvisioning({user,access,onBack}:{user:User;access:
   useEffect(()=>{void reload();},[]);
   useEffect(()=>{if(institutionId){setLoading(true);void loadScope(institutionId).catch(()=>setError("Users or branches could not be loaded for this institution.")).finally(()=>setLoading(false));}},[institutionId]);
   const allowedRoles:ProvisionRole[]=isSuperAdmin?["admin","admissions","finance","mentor","student"]:["admissions","finance","mentor","student"];
-  const needsBranch=role==="mentor"||role==="student";
+  const needsBranch=role==="mentor"||role==="student";\n  const branchAllowed=role!=="admin";
   async function createAccount(event:FormEvent){
     event.preventDefault();setBusy(true);setError("");setNotice("");setCredentials(null);
     try{
       const {data,error:invokeError}=await getSupabaseClient().functions.invoke("staging-user-provision",{
-        body:{action:"create",institutionId,branchId:branchId||null,role,email:email.trim().toLowerCase(),displayName:displayName.trim()}
+        body:{action:"create",institutionId,branchId:branchAllowed?(branchId||null):null,role,email:email.trim().toLowerCase(),displayName:displayName.trim()}
       });
       if(invokeError||!data?.loginId||!data?.temporaryPassword)throw new Error(data?.error??invokeError?.message??"account_creation_failed");
       setCredentials({loginId:data.loginId,password:data.temporaryPassword,displayName,role:roleLabel(role)});
@@ -110,7 +110,7 @@ export default function UserProvisioning({user,access,onBack}:{user:User;access:
           <label>Full name<input value={displayName} onChange={e=>setDisplayName(e.target.value)} required minLength={2} maxLength={120} placeholder="Enter user's full name"/></label>
           <label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required maxLength={254} placeholder="user@institution.edu"/></label>
           <label>Role<select value={role} onChange={e=>{setRole(e.target.value as ProvisionRole);setBranchId("");}}>{allowedRoles.map(r=><option key={r} value={r}>{roleLabel(r)}</option>)}</select></label>
-          <label>Branch{needsBranch?" · required":" · optional"}<select value={branchId} onChange={e=>setBranchId(e.target.value)} required={needsBranch}><option value=""> {needsBranch?"Select branch":"Institution-wide access"} </option>{branches.map(b=><option key={b.id} value={b.id}>{b.display_name}</option>)}</select></label>
+          <label>Branch{needsBranch?" · required":" · optional"}<select disabled={!branchAllowed} value={branchId} onChange={e=>setBranchId(e.target.value)} required={needsBranch}><option value=""> {needsBranch?"Select branch":"Institution-wide access"} </option>{branches.map(b=><option key={b.id} value={b.id}>{b.display_name}</option>)}</select></label>
           <div className="academic-help">Institution Admin accounts can only be created by Super Admin. Institution Admins can create admissions staff, finance staff, teachers/mentors and students inside their own institution.</div>
           <button className="access-submit" disabled={busy||loading||!institutionId||(needsBranch&&!branchId)}>{busy?<LoaderCircle className="spin" size={16}/>:<Plus size={16}/>} Create account</button>
         </form>
