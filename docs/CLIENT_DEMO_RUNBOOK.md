@@ -1,0 +1,66 @@
+# Client Demo Runbook
+
+This runbook is for the staging environment only. Do not use production accounts or real learner data in a client demonstration.
+
+## Environment
+
+- Branch: `staging/client-demo`
+- Supabase staging project: `nqautevgnztparltgcup`
+- Vercel project: `ethical-learner-management-preview`
+- Preview access protection is enabled. Confirm the client has the required Vercel access before the meeting.
+- Production database, production deployment and `main` remain outside this runbook.
+
+## Demo roles
+
+Use separate accounts for each role. Institution staff and learners are provisioned by an Institution Admin with a Login ID and one-time temporary password; there is no invitation or email verification step for these accounts. Each new account must change its temporary password on first login.
+
+| Role | Demonstration focus |
+| --- | --- |
+| Super Admin | Institution and branch lifecycle, initial Institution Admin activation, platform governance and audit explorer |
+| Institution Admin | Workspace overview, institution settings, user management, access management, courses, batches and reports |
+| Admissions | Enquiry pipeline, application submission, independent review and learner enrollment |
+| Mentor / Teacher | Assigned batches, attendance marking, live classes, assessments and grading |
+| Student | Enrolments, live classes, assessments, attendance, invoices, certificates and notifications |
+| Finance | Learner selection, invoices, manual receipts, installments, refund approval and evidence recording |
+
+## Recommended demonstration flow
+
+1. **Super Admin:** open the institution directory, confirm the staging institution and branch, and show the platform audit explorer. Avoid provisioning a second institution unless the client specifically needs to see the workflow.
+2. **Institution Admin:** open the workspace overview, review institution settings, and show User Management. Create demo staff/learner accounts with synthetic names and contacts only.
+3. **Admissions:** create an enquiry, use **Create application**, and confirm the application appears as Submitted. Use a different authorized Admissions/Admin account for final approval or rejection; the application creator cannot make the final decision.
+4. **Admissions enrollment:** after approval, select an already activated learner and an active batch, then use **Provision learner**. Confirm the application is linked to the learner.
+5. **Mentor:** open an assigned batch, mark attendance in an open session, view the live-class schedule, and grade a submitted assessment. Only assigned batches are available.
+6. **Student:** sign in with the learner account and show enrolments, upcoming live classes, assessment submission, attendance, fees, certificates and notifications.
+7. **Finance:** create an invoice using the learner selector and rupee amounts, record a manual receipt, show installment schedules, and demonstrate the independent refund decision/evidence workflow.
+
+## Important workflow controls
+
+- Final admission decisions require an independent reviewer.
+- Batch cancellation is blocked while active learner enrollments exist. Complete the batch instead, or resolve enrollments through the approved workflow.
+- Finance receipts are manual records. The platform does not collect or settle payments through a payment gateway in this staging build.
+- Refund approval and recording manual refund evidence are separate actions; the requester cannot approve their own request.
+- Staff and learner first login requires a password change before workspace access.
+- User Management and institution-wide Access Management require an Institution Admin with institution-wide scope. Branch-scoped staff only see the branches and workflows assigned to them.
+
+## Current integration boundaries
+
+These capabilities are not represented as production-enabled in this build:
+
+- Payment gateway collection, reconciliation and automated settlement.
+- Configured production email/SMS delivery providers.
+- Native Zoom / Google Meet / Microsoft Teams provisioning; live-class records use administrator-supplied HTTPS join URLs.
+- Student file attachments and resubmission for assessments; current student submissions are text-only and one submission per assessment.
+- Public signed-certificate verification.
+- A separate guardian login portal.
+- Platform-wide configuration and delegated platform-role management.
+
+Do not promise these as live integrations during the demo. They require provider choices, credentials, operational policy and additional acceptance work.
+
+## Before sharing the preview
+
+- Deploy the exact accepted `staging/client-demo` commit to the Vercel preview project.
+- Confirm the preview build is READY and points to that exact commit.
+- Keep preview protection enabled unless an approved client access method is arranged.
+- Confirm the browser session uses the staging Supabase project.
+- Use synthetic data and separate role accounts.
+- Do not merge to `main`, deploy production, or apply production migrations without explicit approval.
