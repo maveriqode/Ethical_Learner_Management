@@ -38,7 +38,7 @@
 - Independent admission application approval/rejection guard; creator cannot approve/reject their own application.
 - Branch-scoped student invitations; after verified acceptance, an approved application can be converted into a student profile and batch enrollment through an audited server-side RPC that verifies the accepted branch-scoped student invitation.
 - Database-level branch/enrollment integrity guards now bind attendance, assessment submissions, fee invoices and certificates to the learner's actual branch and enrollment; assessment and attendance timestamps are server-authoritative.
-- Read-only platform super-admin institution and branch directory; platform role is checked by a dedicated security-definer helper and RLS policies.
+- Read-only platform super-admin institution and branch directory; platform role is included in the access context and checked by a dedicated security-definer helper and RLS policies.
 - Attendance session creation, learner marking and admin/admissions session locking UI; locked sessions reject record writes.
 - Finance manual receipt entry with invoice-row locking, currency/balance validation, automatic invoice status sync and audit event.
 
@@ -59,7 +59,7 @@
 
 ## Verification state
 
-The current pgTAP files declare 39 academic-operation assertions and 59 additional operations/security metadata assertions. Assertion counts are statically aligned with their plan declarations; this does not mean the tests have passed.
+The current pgTAP files declare 39 academic-operation assertions and 60 additional operations/security metadata assertions. Assertion counts are statically aligned with their plan declarations; this does not mean the tests have passed.
 
 The GitHub connector used here can update repository files but cannot run this repository's local Node/Supabase toolchain. A GitHub Actions validation workflow is present. An earlier CI run successfully started local Supabase and applied the migrations through the admission conversion migration, but failed SQL lint on one unused variable; its frontend job also found two TypeScript errors. Those findings have been fixed in the current branch. The latest full run is queued; no passing result for the current head is confirmed. Consequently, none of the following are claimed as passing on the current branch:
 - `npm ci`
