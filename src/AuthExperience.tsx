@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Eye, EyeOff, GraduationCap, KeyRound, LoaderCircle, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, ClipboardList, Eye, EyeOff, GraduationCap, KeyRound, LoaderCircle, LockKeyhole, Mail, ShieldCheck, WalletCards, BookOpenCheck } from "lucide-react";
 import type { Session, User } from "@supabase/supabase-js";
 import { getAccessContext, type AccessContext } from "./lib/tenant-security";
 import { getSupabaseClient, isSupabaseConfigured } from "./lib/supabase";
@@ -32,10 +32,20 @@ function AuthNotice({ children, error = false }: { children: ReactNode; error?: 
   return <div role={error ? "alert" : "status"} className={`auth-notice ${error ? "auth-error" : ""}`}>{children}</div>;
 }
 
+const loginPortals = [
+  { id: "super_admin", title: "Super Admin", description: "Platform control & institutions", icon: ShieldCheck },
+  { id: "admin", title: "Institute Admin", description: "Institution operations & staff", icon: Building2 },
+  { id: "student", title: "Student", description: "Classes, learning & progress", icon: GraduationCap },
+  { id: "mentor", title: "Mentor / Teacher", description: "Teaching, attendance & grading", icon: BookOpenCheck },
+  { id: "admissions", title: "Admissions", description: "Enquiries & applications", icon: ClipboardList },
+  { id: "finance", title: "Finance", description: "Fees, invoices & receipts", icon: WalletCards },
+] as const;
+
 export function LoginScreen({ invitationId, unavailable }: { invitationId?: string; unavailable: boolean }) {
   const [loginId, setLoginId] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [useInviteEmail, setUseInviteEmail] = useState(false);
+  const [selectedRole, setSelectedRole] = useState<(typeof loginPortals)[number]["id"] | "">("");
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState("");
@@ -45,7 +55,8 @@ export function LoginScreen({ invitationId, unavailable }: { invitationId?: stri
     event.preventDefault(); setError(""); setFormError("");
     const passwordError = validateLoginPassword(password);
     const normalizedLoginId = loginId.trim().toUpperCase();
-    const loginIdError = invitationId && useInviteEmail ? validateEmail(inviteEmail) : (!normalizedLoginId ? "Enter your Admin ID." : !/^EL-[A-F0-9]{12}$/.test(normalizedLoginId) ? "Enter a valid Admin ID." : null);
+    const loginIdError = invitationId && useInviteEmail ? validateEmail(inviteEmail) : (!normalizedLoginId ? "Enter your Login ID." : !/^EL-[A-F0-9]{12}$/.test(normalizedLoginId) ? "Enter a valid Login ID." : null);
+    if (!selectedRole && !(invitationId && useInviteEmail)) { setFormError("Choose the portal you want to sign in to."); return; }
     if (loginIdError || passwordError) { setFormError(loginIdError ?? passwordError ?? "Check the form and try again."); return; }
     if (unavailable) return;
     setBusy(true);
@@ -56,7 +67,7 @@ export function LoginScreen({ invitationId, unavailable }: { invitationId?: stri
       } else {
         const { data, error: loginError } = await getSupabaseClient().functions.invoke<{session:{access_token:string;refresh_token:string}}>("admin-id-auth", { body: { loginId: normalizedLoginId, password } });
         if (loginError || !data?.session?.access_token || !data.session.refresh_token) {
-          setError("We couldn’t sign you in with those details. Check your Admin ID and password, then try again.");
+          setError("We couldn’t sign you in with those details. Check your Login ID and password, then try again.");
         } else {
           const { error: sessionError } = await getSupabaseClient().auth.setSession(data.session);
           if (sessionError) setError("Sign-in could not be completed. Please try again.");
@@ -65,7 +76,43 @@ export function LoginScreen({ invitationId, unavailable }: { invitationId?: stri
     } catch { setError("Sign-in is temporarily unavailable. Please try again later."); }
     finally { setBusy(false); }
   }
-  return <AuthCard><div className="auth-form-wrap"><div className="auth-mark"><KeyRound size={20}/></div><p className="auth-kicker">WELCOME BACK</p><h2>Sign in to your workspace</h2><p className="auth-subtitle">{invitationId && useInviteEmail ? "Use the invited email once to verify and activate a new account. Future sign-ins use the generated Admin ID." : invitationId ? "Sign in with your Admin ID to accept this invitation. New accounts can use the invited email once." : "Sign in using the Admin ID issued by your institution."}</p>{invitationId && <AuthNotice>After sign-in, review and accept this invitation. New accounts can use the invited email once if they do not have an Admin ID yet.</AuthNotice>}{unavailable && <AuthNotice>Preview only: authentication is not configured. Add the public Supabase URL and anon key in a local environment file to enable sign-in.</AuthNotice>}<form onSubmit={submit} noValidate>{invitationId && useInviteEmail ? <><label className="auth-label" htmlFor="invite-login-email">Invited email address</label><div className="auth-input-wrap"><Mail size={17}/><input id="invite-login-email" type="email" autoComplete="email" value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)} placeholder="name@institution.edu" disabled={unavailable}/></div></> : <><label className="auth-label" htmlFor="login-id">Admin ID</label><div className="auth-input-wrap"><KeyRound size={17}/><input id="login-id" type="text" autoComplete="username" value={loginId} onChange={e=>setLoginId(e.target.value.toUpperCase())} placeholder="EL-XXXXXXXXXXXX" maxLength={15} disabled={unavailable}/></div></>}{invitationId&&<button type="button" className="auth-back-link" onClick={()=>setUseInviteEmail(v=>!v)}>{useInviteEmail?"Use Admin ID instead":"New account? Use invited email once"}</button>}<label className="auth-label" htmlFor="login-password">Password</label><div className="auth-input-wrap"><LockKeyhole size={17}/><input id="login-password" type={visible?"text":"password"} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password" disabled={unavailable}/><button className="password-toggle" type="button" aria-label={visible?"Hide password":"Show password"} onClick={()=>setVisible(v=>!v)} disabled={unavailable}>{visible?<EyeOff size={17}/>:<Eye size={17}/>}</button></div>{formError && <AuthNotice error>{formError}</AuthNotice>}{error && <AuthNotice error>{error}</AuthNotice>}<div className="auth-form-meta"><span>Secure, institution-managed access</span><a href="/recover" onClick={e=>{e.preventDefault();go("/recover")}}>Forgot password?</a></div><button className="auth-primary" disabled={busy||unavailable}>{busy?<><LoaderCircle className="spin" size={17}/> Signing in…</>:<>Sign in <ArrowRight size={17}/></>}</button></form><p className="auth-footnote">New to the workspace? Ask your institution administrator to create your account and share your Login ID and temporary password. First Institution Admins use a one-time activation code.</p></div></AuthCard>;
+  const selectedPortal = loginPortals.find(portal => portal.id === selectedRole);
+  return <AuthCard><div className="auth-form-wrap auth-login-wrap">
+    <div className="auth-mark"><KeyRound size={20}/></div>
+    <p className="auth-kicker">SECURE INSTITUTION ACCESS</p>
+    <h2>Welcome back</h2>
+    <p className="auth-subtitle">Choose your workspace to continue. Use the Login ID and password provided by your institution.</p>
+    {!invitationId && <div className="portal-picker" role="group" aria-label="Choose your login portal">
+      {loginPortals.map(portal => {
+        const Icon = portal.icon;
+        const active = selectedRole === portal.id;
+        return <button key={portal.id} type="button" className={`portal-option ${active ? "portal-option-active" : ""}`} aria-pressed={active} onClick={() => { setSelectedRole(portal.id); setFormError(""); setError(""); }}>
+          <span className="portal-option-icon"><Icon size={18}/></span>
+          <span className="portal-option-copy"><strong>{portal.title}</strong><small>{portal.description}</small></span>
+          <span className="portal-option-check" aria-hidden="true">{active ? "✓" : ""}</span>
+        </button>;
+      })}
+    </div>}
+    {selectedPortal && <div className="portal-selection-note"><ShieldCheck size={14}/> Signing in to <strong>{selectedPortal.title}</strong> portal</div>}
+    <form onSubmit={submit} noValidate>
+      {invitationId && useInviteEmail ? <>
+        <label className="auth-label" htmlFor="invite-login-email">Invited email address</label>
+        <div className="auth-input-wrap"><Mail size={17}/><input id="invite-login-email" type="email" autoComplete="email" value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)} placeholder="name@institution.edu" disabled={unavailable}/></div>
+      </> : <>
+        <label className="auth-label" htmlFor="login-id">Login ID</label>
+        <div className="auth-input-wrap"><KeyRound size={17}/><input id="login-id" type="text" autoComplete="username" value={loginId} onChange={e=>setLoginId(e.target.value.toUpperCase())} placeholder="EL-XXXXXXXXXXXX" maxLength={15} disabled={unavailable}/></div>
+      </>}
+      {invitationId && <button type="button" className="auth-back-link" onClick={()=>setUseInviteEmail(v=>!v)}>{useInviteEmail ? "Use Login ID instead" : "New account? Use invited email once"}</button>}
+      <label className="auth-label" htmlFor="login-password">Password</label>
+      <div className="auth-input-wrap"><LockKeyhole size={17}/><input id="login-password" type={visible ? "text" : "password"} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password" disabled={unavailable}/><button className="password-toggle" type="button" aria-label={visible ? "Hide password" : "Show password"} onClick={()=>setVisible(v=>!v)} disabled={unavailable}>{visible ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div>
+      {formError && <AuthNotice error>{formError}</AuthNotice>}
+      {error && <AuthNotice error>{error}</AuthNotice>}
+      {unavailable && <AuthNotice>Preview only: authentication is not configured. Add the public Supabase URL and anon key in a local environment file to enable sign-in.</AuthNotice>}
+      <div className="auth-form-meta"><span>Secure, institution-managed access</span><a href="/recover" onClick={e=>{e.preventDefault();go("/recover")}}>Forgot password?</a></div>
+      <button className="auth-primary" disabled={busy || unavailable}>{busy ? <><LoaderCircle className="spin" size={17}/> Signing in…</> : <>Continue as {selectedPortal?.title ?? "user"} <ArrowRight size={17}/></>}</button>
+    </form>
+    <p className="auth-footnote">New to the workspace? Ask your institution administrator to create your account and share your Login ID and temporary password. First Institution Admins use a one-time activation code. Portal selection only helps route your sign-in experience; your actual access is always determined by your institution’s approved role permissions.</p>
+  </div></AuthCard>;
 }
 
 export function RecoverScreen({ unavailable }: { unavailable: boolean }) {
