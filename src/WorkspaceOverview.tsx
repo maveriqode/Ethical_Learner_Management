@@ -5,7 +5,7 @@ import { getSupabaseClient } from "./lib/supabase";
 type Props={access:AccessContext|null};
 type Counts={learners:number;applications:number;attendance:number;fees:number};
 export default function WorkspaceOverview({access}:Props){
-  const scopes=useMemo(()=>(access?.memberships??[]).filter(m=>m.membershipStatus==="active").flatMap(m=>m.branches.filter(b=>b.status==="active").map(b=>({institutionId:m.institutionId,branchId:b.branchId}))).filter((x,i,a)=>a.findIndex(y=>y.institutionId===x.institutionId&&y.branchId===x.branchId)===i),[access]);
+  const scopes=useMemo(()=>(access?.memberships??[]).filter(m=>m.membershipStatus==="active").flatMap(m=>m.branches.filter(b=>b.status==="active"&&m.roles.some(r=>r.status==="active"&&(r.scope==="institution"||(r.scope==="branch"&&r.branchId===b.branchId)))).map(b=>({institutionId:m.institutionId,branchId:b.branchId}))).filter((x,i,a)=>a.findIndex(y=>y.institutionId===x.institutionId&&y.branchId===x.branchId)===i),[access]);
   const [counts,setCounts]=useState<Counts|null>(null);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
