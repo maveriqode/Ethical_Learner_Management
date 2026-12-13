@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArrowLeft, Copy, KeyRound, LoaderCircle, Plus, RefreshCw, ShieldCheck, Users } from "lucide-react";
+import { ArrowLeft, Building2, Copy, GitBranch, KeyRound, LayoutDashboard, LoaderCircle, Plus, RefreshCw, ShieldCheck, Users } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import type { AccessContext, AppRole } from "./lib/tenant-security";
 import { getSupabaseClient } from "./lib/supabase";
@@ -116,7 +116,23 @@ export default function UserProvisioning({user,access,onBack}:{user:User;access:
     try{await navigator.clipboard.writeText(value);setNotice(label+" copied. Share it through a private channel.");}
     catch{setError("Clipboard access is unavailable. Select and copy the value manually.");}
   }
-  return <div className="access-page">
+  return <div className="platform-shell platform-user-shell">
+    <aside className="platform-sidebar">
+      <div className="platform-brand"><span><Building2 size={20}/></span><div><strong>ETHICAL LEARNER</strong><small>PLATFORM CONTROL</small></div></div>
+      <div className="platform-account"><div className="platform-account-icon"><ShieldCheck size={18}/></div><div><strong>{isSuperAdmin?"Super Admin":"Institution Admin"}</strong><small>{isSuperAdmin?"Platform-level access":"Institution-scoped access"}</small></div><i/></div>
+      <p className="platform-nav-label">CONTROL CENTER</p>
+      <nav className="platform-nav" aria-label="Platform administration">
+        <button onClick={onBack}><LayoutDashboard size={17}/><span>Overview</span><ArrowLeft size={14}/></button>
+        <button onClick={onBack}><Building2 size={17}/><span>Institutions</span><ArrowLeft size={14}/></button>
+        <button onClick={onBack}><GitBranch size={17}/><span>Branches</span><ArrowLeft size={14}/></button>
+        <button className="active" aria-current="page"><Users size={17}/><span>User management</span><Users size={14}/></button>
+      </nav>
+      <div className="platform-sidebar-foot"><div className="platform-user"><div className="platform-user-avatar">{(user.email??"EL").slice(0,2).toUpperCase()}</div><div><strong>{access?.loginId??"Verified administrator"}</strong><small>Secure staging session</small></div></div><button className="platform-logout" onClick={onBack}><ArrowLeft size={16}/> Back to platform</button></div>
+    </aside>
+    <main className="platform-main">
+      <header className="platform-topbar"><div><span>Platform</span><ArrowLeft size={14}/><strong>User management</strong></div><div className="platform-top-actions"><span className="platform-secure"><ShieldCheck size={14}/> Secure session</span><button onClick={()=>void reload()} disabled={loading}><RefreshCw size={15}/> Refresh</button></div></header>
+      <div className="platform-content">
+      <div className="access-page platform-user-management">
     <div className="access-head">
       <button className="access-back" onClick={onBack}><ArrowLeft size={15}/> Back to dashboard</button>
       <div className="access-title-row"><div><p className="eyebrow">USER & ACCESS MANAGEMENT</p><h1>Manage accounts</h1><p>Create role-based logins and manage temporary staging credentials.</p></div><button className="access-refresh" onClick={()=>void reload()} disabled={loading}><RefreshCw size={15}/> Refresh</button></div>
@@ -152,5 +168,8 @@ export default function UserProvisioning({user,access,onBack}:{user:User;access:
         {loading?<div className="access-loading"><LoaderCircle className="spin"/> Loading accounts…</div>:accounts.length?<div className="access-table-wrap"><table className="access-table"><thead><tr><th>User</th><th>Login ID</th><th>Role</th><th>Scope</th><th>Status</th><th>Credential</th></tr></thead><tbody>{accounts.map((a,i)=><tr key={a.user_id+"-"+a.role+"-"+i}><td>{a.display_name??"User"}<small>{a.user_id.slice(0,8)}…</small></td><td><strong>{a.login_id??"—"}</strong></td><td>{roleLabel(a.role)}</td><td>{a.scope_type==="branch"?"Branch":"Institution"}{a.branch_id?<small>{a.branch_id.slice(0,8)}…</small>:null}</td><td>{a.role_status} / {a.membership_status}</td><td><button className="table-action-danger" disabled={busy||a.user_id===user.id||a.role==="super_admin"||a.role_status!=="active"||a.membership_status!=="active"||(!isSuperAdmin&&a.role==="admin")} onClick={()=>void resetPassword(a)}>Reset password</button></td></tr>)}</tbody></table></div>:<p className="access-empty">No user accounts are assigned to this institution yet.</p>}
       </section>
     </>}
+      </div>
+      </div>
+    </main>
   </div>;
 }
