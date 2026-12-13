@@ -51,16 +51,30 @@ export default {
       const { data: created, error: createError } = await ctx.supabaseAdmin.auth.admin.createUser({
         email: normalizedEmail,
         password,
-        email_confirm: false,
-        user_metadata: { display_name: body.displayName.trim(), provisioning_mode: "staging_manual_confirmation" },
+        email_confirm: true,
+        app_metadata: { must_change_password: true, provisioning_mode: "direct_temporary_password" },
+        user_metadata: { display_name: body.displayName.trim() },
       })
       if (createError || !created.user) {
         const duplicate = createError?.code === "email_exists" || createError?.code === "user_already_exists"
         return json({ error: duplicate ? "account_already_exists" : "account_creation_failed" }, duplicate ? 409 : 502)
       }
+      const { data: loginId, error: pendingError } = await ctx.supabaseAdmin.rpc("create_pending_staging_user", {
+        p_user_id: created.user.id,
+        p_institution_id: body.institutionId,
+        p_branch_id: body.branchId ?? null,
+        p_role: body.role,
+        p_display_name: body.displayName.trim(),
+        p_created_by: ctx.userClaims?.id,
+      })
+      if (pendingError || typeof loginId !== "string" || !loginId) {
+        await ctx.supabaseAdmin.auth.admin.deleteUser(created.user.id)
+        return json({ error: "account_creation_failed" }, 502)
+      }
       return json({
-        status: "pending_email_confirmation",
+        status: "created_pending_first_login",
         userId: created.user.id,
+        loginId,
         temporaryPassword: password,
         displayName: body.displayName.trim(),
         role: body.role,
@@ -144,9 +158,14 @@ export default {
       })
       if (permissionError || allowed !== true) return json({ error: "password_reset_not_authorized" }, 403)
       const password = temporaryPassword()
-      const { error: resetError } = await ctx.supabaseAdmin.auth.admin.updateUserById(body.userId, { password })
+      const { data: target, error: targetError } = await ctx.supabaseAdmin.auth.admin.getUserById(body.userId)
+      if (targetError || !target.user) return json({ error: "password_reset_failed" }, 502)
+      const { error: resetError } = await ctx.supabaseAdmin.auth.admin.updateUserById(body.userId, {
+        password,
+        app_metadata: { ...target.user.app_metadata, must_change_password: true },
+      })
       if (resetError) return json({ error: "password_reset_failed" }, 502)
-      return json({ status: "reset", temporaryPassword: password })
+      return json({ status: "reset", temporaryPassword: password, mustChangePassword: true })
     }
 
     return json({ error: "invalid_action" }, 400)
