@@ -10,7 +10,15 @@ const handlers = functionDirectories.filter((entry) => entry.isDirectory());
 assert.ok(handlers.length > 0, "at least one authenticated Edge Function is expected");
 for (const handler of handlers) {
   const source = await readFile(resolve(root, "supabase/functions", handler.name, "index.ts"), "utf8");
-  if (handler.name === "admin-id-auth" || handler.name === "admin-id-recover") {
+  if (handler.name === "admin-activation-otp") {
+    // This is the only public activation endpoint. A 128-bit one-time code is
+    // checked and rate-limited by a service-role-only RPC before Auth sends OTP.
+    assert.match(config, /\[functions\.admin-activation-otp\][\s\S]*?verify_jwt\s*=\s*false/, "activation OTP endpoint must be public only because it validates the activation secret itself");
+    assert.match(source, /withSupabase\(\{\s*auth:\s*["']none["']\s*\}/, "activation OTP endpoint must use the public auth mode");
+    assert.match(source, /ctx\.supabaseAdmin\.rpc\(\s*["']prepare_initial_admin_activation["']/, "activation code must be checked by the server-only database RPC");
+    assert.match(source, /ctx\.supabaseAdmin\.auth\.signInWithOtp/, "email OTP must be sent only after activation-code validation");
+    assert.doesNotMatch(source, /return json\([^\n]*email/i, "activation OTP endpoint must not reveal the private email");
+  } else if (handler.name === "admin-id-auth" || handler.name === "admin-id-recover") {
     // The sign-in endpoint is the sole unauthenticated exception: it must
     // accept only an ID + password, resolve the private alias server-side,
     // and return only the Auth session. Gateway JWT verification stays on.
@@ -30,4 +38,4 @@ for (const relative of frontendFiles.filter((name) => typeof name === "string" &
   const source = await readFile(resolve(root, "src", relative), "utf8");
   assert.doesNotMatch(source, /SUPABASE_SERVICE_ROLE|sb_secret_[A-Za-z0-9_-]+|service_role[_-]?key/i, `privileged credential reference found in ${relative}`);
 }
-console.log(`PASS: ${handlers.length - 2} protected Edge handlers require user JWT; two scoped auth endpoints use gateway JWT verification and private server-side resolution. Frontend contains no privileged key reference.`);
+console.log(`PASS: ${handlers.length - 3} protected Edge handlers require user JWT; Admin ID auth/recovery and code-gated OTP endpoints use scoped server-side checks. Frontend contains no privileged key reference.`);
