@@ -55,7 +55,7 @@ insert into public.role_assignments (user_id,role,scope_type,institution_id,bran
 insert into public.role_assignments (user_id,role,scope_type,institution_id,branch_id,institution_membership_id) values
  ('10000000-0000-4000-8000-000000000002','mentor','branch','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-1000-4000-8000-000000000002');
 insert into public.role_assignments (user_id,role,scope_type) values
- ('40000000-0000-4000-8000-000000000001','super_admin','platform');
+ ('50000000-0000-4000-8000-000000000001','super_admin','platform');
 insert into public.student_profiles (id,institution_id,branch_id,user_id,display_name) values
  ('aaaaaaaa-2000-4000-8000-000000000003','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000003','Student A'),
  ('aaaaaaaa-2000-4000-8000-000000000004','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000004','Student B');
@@ -366,9 +366,9 @@ select throws_ok(
   $q$SELECT public.provision_institution_with_admin('demo-school','Demo School','Asia/Kolkata','main','Main Branch','admin-a@example.test')$q$,
   '42501','platform_super_admin_required','tenant administrator cannot provision a new institution'
 );
-select set_config('request.jwt.claims','{"sub":"40000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select set_config('request.jwt.claims','{"sub":"50000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select throws_ok(
-  $q$SELECT public.provision_institution_with_admin('demo-self','Demo Self','Asia/Kolkata','main','Main Branch','outsider@example.test')$q$,
+  $q$SELECT public.provision_institution_with_admin('demo-self','Demo Self','Asia/Kolkata','main','Main Branch','platform-admin@example.test')$q$,
   '42501','platform_super_admin_cannot_be_initial_tenant_admin','platform super-admin cannot self-assign as tenant admin'
 );
 select throws_ok(
@@ -381,8 +381,10 @@ select set_config('test.provisioned_branch',(current_setting('test.provisioned_p
 select ok(length(current_setting('test.provisioned_institution'))>0,'platform super-admin provisions an institution with initial branch and admin');
 select is((select status from public.institutions where id=current_setting('test.provisioned_institution')::uuid),'active','provisioned institution starts active');
 select is((select status from public.branches where id=current_setting('test.provisioned_branch')::uuid),'active','initial branch starts active');
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select is((select status from public.institution_memberships where institution_id=current_setting('test.provisioned_institution')::uuid and user_id='10000000-0000-4000-8000-000000000001'),'active','initial administrator receives active institution membership');
 select is((select role from public.role_assignments where institution_id=current_setting('test.provisioned_institution')::uuid and user_id='10000000-0000-4000-8000-000000000001' and scope_type='institution'),'admin'::public.app_role,'initial administrator receives institution-scoped admin role');
+select set_config('request.jwt.claims','{"sub":"50000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select set_config('test.provisioned_branch_two',public.create_institution_branch(current_setting('test.provisioned_institution')::uuid,'north-campus','North Campus',NULL)::text,true);
 select is((select status from public.branches where id=current_setting('test.provisioned_branch_two')::uuid),'active','super-admin can add an active branch');
 select is(public.set_branch_status(current_setting('test.provisioned_branch_two')::uuid,'suspended','platform_review'),'suspended','super-admin can suspend a branch');
@@ -390,21 +392,21 @@ select is((select status from public.branches where id=current_setting('test.pro
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select ok(NOT app_private.actor_has_role(current_setting('test.provisioned_institution')::uuid,current_setting('test.provisioned_branch_two')::uuid,ARRAY['admin']::public.app_role[]),'suspended branch denies tenant admin role checks');
 select ok(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.get_current_access_context()->'memberships') AS m(value) CROSS JOIN LATERAL jsonb_array_elements(m.value->'branches') AS b(value) WHERE b.value->>'branchId'=current_setting('test.provisioned_branch_two')),'suspended branch is removed from tenant access context');
-select set_config('request.jwt.claims','{"sub":"40000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select set_config('request.jwt.claims','{"sub":"50000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select is(public.set_branch_status(current_setting('test.provisioned_branch_two')::uuid,'active','platform_reactivated'),'active','super-admin can reactivate a suspended branch');
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select ok(app_private.actor_has_role(current_setting('test.provisioned_institution')::uuid,current_setting('test.provisioned_branch_two')::uuid,ARRAY['admin']::public.app_role[]),'reactivated branch restores tenant admin role checks');
-select set_config('request.jwt.claims','{"sub":"40000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select set_config('request.jwt.claims','{"sub":"50000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select is(public.set_institution_status(current_setting('test.provisioned_institution')::uuid,'suspended','platform_review'),'suspended','super-admin can suspend an institution');
 select is((select status from public.institutions where id=current_setting('test.provisioned_institution')::uuid),'suspended','institution suspension is persisted');
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select ok(NOT app_private.actor_has_role(current_setting('test.provisioned_institution')::uuid,current_setting('test.provisioned_branch')::uuid,ARRAY['admin']::public.app_role[]),'suspended institution denies all tenant role checks');
 select ok(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.get_current_access_context()->'memberships') AS m(value) WHERE m.value->>'institutionId'=current_setting('test.provisioned_institution')),'suspended institution is removed from tenant access context');
-select set_config('request.jwt.claims','{"sub":"40000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select set_config('request.jwt.claims','{"sub":"50000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select is(public.set_institution_status(current_setting('test.provisioned_institution')::uuid,'active','platform_reactivated'),'active','super-admin can reactivate a suspended institution');
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select ok(app_private.actor_has_role(current_setting('test.provisioned_institution')::uuid,current_setting('test.provisioned_branch')::uuid,ARRAY['admin']::public.app_role[]),'reactivated institution restores tenant admin role checks');
-select set_config('request.jwt.claims','{"sub":"40000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select set_config('request.jwt.claims','{"sub":"50000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select is(public.set_branch_status(current_setting('test.provisioned_branch_two')::uuid,'closed','platform_retirement'),'closed','super-admin can permanently close a branch');
 select throws_ok(
   $q$SELECT public.set_branch_status(current_setting('test.provisioned_branch_two')::uuid,'active','platform_reactivated')$q$,
@@ -415,6 +417,7 @@ select throws_ok(
   $q$SELECT public.set_institution_status(current_setting('test.provisioned_institution')::uuid,'active','platform_reactivated')$q$,
   '55000','closed_institution_is_terminal','closed institution cannot be reactivated'
 );
+reset role;
 select ok((select count(*)>=8 from public.audit_events where institution_id=current_setting('test.provisioned_institution')::uuid),'institution, branch, admin assignment and lifecycle changes are audit logged');
 
 reset role;
