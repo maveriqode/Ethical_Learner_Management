@@ -191,6 +191,43 @@ CREATE INDEX attendance_records_student_idx ON public.attendance_records(institu
 CREATE INDEX learner_contacts_student_idx ON public.learner_contacts(institution_id,student_profile_id);
 CREATE INDEX private_document_student_idx ON public.private_document_metadata(institution_id,student_profile_id,created_at DESC);
 
+-- Sensitive admission lifecycle changes are written to the append-only audit stream.
+CREATE FUNCTION app_private.audit_academic_change()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $
+DECLARE
+  v_action text;
+  v_id uuid;
+  v_institution_id uuid;
+  v_branch_id uuid;
+BEGIN
+  v_id := (to_jsonb(NEW)->>'id')::uuid;
+  v_institution_id := (to_jsonb(NEW)->>'institution_id')::uuid;
+  v_branch_id := (to_jsonb(NEW)->>'branch_id')::uuid;
+  IF TG_OP = 'INSERT' THEN
+    v_action := replace(TG_TABLE_NAME, '_', '.') || '.created';
+  ELSIF TG_OP = 'UPDATE' AND to_jsonb(OLD)->>'status' IS DISTINCT FROM to_jsonb(NEW)->>'status' THEN
+    v_action := replace(TG_TABLE_NAME, '_', '.') || '.status_changed';
+  ELSE
+    RETURN NEW;
+  END IF;
+  INSERT INTO public.audit_events(institution_id, branch_id, actor_user_id, action, entity_type, entity_id, request_id, outcome)
+  VALUES (v_institution_id, v_branch_id, auth.uid(), 'academic.' || v_action, TG_TABLE_NAME, v_id, gen_random_uuid(), 'accepted');
+  RETURN NEW;
+END;
+$;
+
+REVOKE ALL ON FUNCTION app_private.audit_academic_change() FROM PUBLIC, anon, authenticated;
+
+CREATE TRIGGER admission_enquiries_audit
+AFTER INSERT OR UPDATE ON public.admission_enquiries
+FOR EACH ROW EXECUTE FUNCTION app_private.audit_academic_change();
+CREATE TRIGGER admission_applications_audit
+AFTER INSERT OR UPDATE ON public.admission_applications
+FOR EACH ROW EXECUTE FUNCTION app_private.audit_academic_change();
+
 -- All new tables are RLS protected before any authenticated Data API grants.
 ALTER TABLE public.admission_enquiries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.admission_applications ENABLE ROW LEVEL SECURITY;
@@ -250,6 +287,21 @@ CREATE POLICY attendance_records_staff_write ON public.attendance_records FOR AL
     app_private.actor_has_role(institution_id,branch_id,ARRAY['admin','admissions']::public.app_role[])
     OR (app_private.actor_has_role(institution_id,branch_id,ARRAY['mentor']::public.app_role[]) AND app_private.actor_can_access_batch(batch_id))
   ));
+
+CREATE FUNCTION app_private.actor_can_manage_student(p_student_profile_id uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $
+  SELECT EXISTS (
+    SELECT 1 FROM public.student_profiles AS sp
+    WHERE sp.id = p_student_profile_id
+      AND app_private.actor_has_role(sp.institution_id, sp.branch_id, ARRAY['admin','admissions']::public.app_role[])
+  );
+$;
+
+REVOKE ALL ON FUNCTION app_private.actor_can_manage_student(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION app_private.actor_can_manage_student(uuid) TO authenticated;
 
 CREATE POLICY learner_contacts_scoped_read ON public.learner_contacts FOR SELECT TO authenticated
   USING (app_private.actor_can_access_student(student_profile_id));
