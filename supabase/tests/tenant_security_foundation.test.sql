@@ -68,7 +68,7 @@ insert into public.batches (id,institution_id,branch_id,code,display_name) value
 insert into public.enrollments (institution_id,branch_id,batch_id,student_profile_id) values
  ('aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-3000-4000-8000-000000000001','aaaaaaaa-2000-4000-8000-000000000003');
 select throws_ok(
-  $insert into public.enrollments(institution_id,branch_id,batch_id,student_profile_id) values ('aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-3000-4000-8000-000000000002','aaaaaaaa-2000-4000-8000-000000000004')$,
+  $q$insert into public.enrollments(institution_id,branch_id,batch_id,student_profile_id) values ('aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-3000-4000-8000-000000000002','aaaaaaaa-2000-4000-8000-000000000004')$q$,
   '23514','student_profile_must_belong_to_enrollment_branch','cross-branch student enrollment is rejected'
 );
 insert into public.mentor_assignments (institution_id,branch_id,batch_id,mentor_user_id) values
