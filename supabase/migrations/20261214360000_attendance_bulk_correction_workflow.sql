@@ -111,8 +111,8 @@ BEGIN
       SELECT 1 FROM public.enrollments e
       WHERE e.institution_id=v_session.institution_id AND e.branch_id=v_session.branch_id
         AND e.batch_id=v_session.batch_id AND e.student_profile_id=v_student_id
-        AND e.status='active' AND e.starts_at<=statement_timestamp()
-        AND (e.ends_at IS NULL OR e.ends_at>statement_timestamp())
+        AND e.status IN ('active','completed') AND e.starts_at<=v_session.starts_at
+        AND (e.ends_at IS NULL OR e.ends_at>v_session.starts_at)
     ) THEN
       RAISE EXCEPTION 'attendance_student_must_be_active_in_batch' USING ERRCODE='42501';
     END IF;
