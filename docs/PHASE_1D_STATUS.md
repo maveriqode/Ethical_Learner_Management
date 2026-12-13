@@ -58,7 +58,7 @@
 
 ## Verification state
 
-The current pgTAP files declare 34 academic-operation assertions and 52 additional operations/security metadata assertions. Assertion counts are statically aligned with their plan declarations; this does not mean the tests have passed.
+The current pgTAP files declare 35 academic-operation assertions and 54 additional operations/security metadata assertions. Assertion counts are statically aligned with their plan declarations; this does not mean the tests have passed.
 
 The GitHub connector used here can update repository files but cannot run this repository's local Node/Supabase toolchain. A GitHub Actions validation workflow is present. The latest run is queued and earlier runs were cancelled before jobs started; no passing CI result is confirmed. Consequently, none of the following are claimed as passing on the current branch:
 - `npm ci`
