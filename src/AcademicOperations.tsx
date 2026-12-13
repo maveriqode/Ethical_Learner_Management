@@ -169,7 +169,7 @@ export default function AcademicOperations({ module, user, access, onBack }: Pro
       const {error:rpcError}=await getSupabaseClient().rpc("set_academic_batch_status",{p_batch_id:id,p_status:status});
       if(rpcError)throw rpcError;
       setNotice("Batch status updated and audit logged.");await reload();
-    }catch(cause){setError(cause instanceof Error?cause.message:"Batch status could not be updated.");}
+    }catch(cause){const message=cause instanceof Error?cause.message:"";setError(message.includes("batch_has_active_enrollments")?"This batch still has active learner enrollments. Complete it instead of cancelling.":message.includes("invalid_batch_status_transition")?"That batch status transition is not allowed. Draft batches can be activated; active batches can be completed or cancelled.":"Batch status could not be updated.");}
     finally{setSaving(false);}
   }
 
