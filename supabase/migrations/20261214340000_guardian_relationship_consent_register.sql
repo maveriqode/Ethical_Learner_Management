@@ -245,7 +245,7 @@ RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
-AS $
+AS $$
 DECLARE v_row public.guardian_relationships%ROWTYPE;
 BEGIN
   SELECT * INTO v_row FROM public.guardian_relationships WHERE id=p_relationship_id FOR UPDATE;
@@ -270,7 +270,7 @@ BEGIN
   INSERT INTO public.audit_events(institution_id,branch_id,actor_user_id,action,entity_type,entity_id,request_id,outcome)
   VALUES(v_row.institution_id,v_row.branch_id,auth.uid(),'guardian.relationship_revoked','guardian_relationships',p_relationship_id,gen_random_uuid(),'accepted');
 END;
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.create_guardian_relationship(uuid,text,text,text,text,text,text) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.verify_guardian_relationship(uuid,text) FROM PUBLIC,anon;
