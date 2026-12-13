@@ -71,7 +71,7 @@ export default function UserProvisioning({user,access,onBack}:{user:User;access:
       const cleanName=displayName.trim();
       const selectedBranch=branchAllowed?(branchId||null):null;
       const {data,error:invokeError}=await getSupabaseClient().functions.invoke("staging-user-provision",{
-        body:{action:"create",institutionId,branchId:selectedBranch,role,email:email.trim().toLowerCase(),displayName:cleanName}
+        body:{action:"create",institutionId,branchId:selectedBranch,role,displayName:cleanName}
       });
       if(invokeError||!data?.loginId||!data?.temporaryPassword)throw new Error(data?.error??invokeError?.message??"account_creation_failed");
       setCredentials({loginId:data.loginId,password:data.temporaryPassword,displayName:cleanName,role:roleLabel(role)});
@@ -132,19 +132,19 @@ export default function UserProvisioning({user,access,onBack}:{user:User;access:
       <div className="access-page platform-user-management">
     <div className="access-head">
       <button className="access-back" onClick={onBack}><ArrowLeft size={15}/> Back to dashboard</button>
-      <div className="access-title-row"><div><p className="eyebrow">USER & ACCESS MANAGEMENT</p><h1>Manage accounts</h1><p>Create role-based logins and issue one-time temporary passwords.</p></div><button className="access-refresh" onClick={()=>void reload()} disabled={loading}><RefreshCw size={15}/> Refresh</button></div>
+      <div className="access-title-row"><div><p className="eyebrow">USER & ACCESS MANAGEMENT</p><h1>Manage accounts</h1><p>Create role-based logins without collecting email addresses.</p></div><button className="access-refresh" onClick={()=>void reload()} disabled={loading}><RefreshCw size={15}/> Refresh</button></div>
     </div>
-    <div className="access-alert"><ShieldCheck size={16}/> STAGING ONLY — Direct accounts use one-time temporary passwords. No invitation or email verification is sent. Users must change the password on first sign-in before access is activated.</div>
+    <div className="access-alert"><ShieldCheck size={16}/> STAGING ONLY — Direct accounts require no email, invitation, or email verification. Login ID and one-time temporary password are issued directly. Users must change the password on first sign-in before access is activated.</div>
     {error&&<div className="access-alert access-alert-error" role="alert">{error}</div>}
     {notice&&<div className="access-alert" role="status">{notice}</div>}
     {!institutions.length&&!loading&&<section className="access-card"><h2>No institution access</h2><p>Only Super Admins and active Institution Admins can provision accounts.</p></section>}
     {institutions.length>0&&<>
       <div className="access-scope"><ShieldCheck size={17}/><label htmlFor="provision-institution">Institution</label><select id="provision-institution" value={institutionId} onChange={e=>{setInstitutionId(e.target.value);setBranchId("");setCredentials(null);}}>{institutions.map(x=><option key={x.id} value={x.id}>{x.display_name}</option>)}</select><span>{isSuperAdmin?"Platform-wide institution access":"Restricted to your institution"}</span></div>
       <section className="access-card" style={{marginBottom:18}}>
-        <div className="access-card-heading"><div><span className="access-card-icon"><Plus size={17}/></span><div><h2>Create a user account</h2><p>Unique login ID and random temporary password are generated automatically.</p></div></div></div>
+        <div className="access-card-heading"><div><span className="access-card-icon"><Plus size={17}/></span><div><h2>Create a user account</h2><p>No email required. A unique Login ID and random temporary password are generated automatically.</p></div></div></div>
         <form className="access-form" onSubmit={createAccount}>
           <label>Full name<input value={displayName} onChange={e=>setDisplayName(e.target.value)} required minLength={2} maxLength={120} placeholder="Enter user's full name"/></label>
-          <label>Account email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required maxLength={254} placeholder="user@institution.edu"/><small>No invitation or verification email is sent. This address is retained for account identity and recovery.</small></label>
+          {isSuperAdmin&&role==="admin"&&<label>Existing account email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required maxLength={254} placeholder="verified-admin@example.com"/><small>Only used to attach an already verified Institution Admin account. New staff and learner accounts do not need email.</small></label>}
           <label>Role<select value={role} onChange={e=>{setRole(e.target.value as ProvisionRole);setBranchId("");}}>{allowedRoles.map(r=><option key={r} value={r}>{roleLabel(r)}</option>)}</select></label>
           <label>Branch{needsBranch?" · required":" · optional"}<select disabled={!branchAllowed} value={branchId} onChange={e=>setBranchId(e.target.value)} required={needsBranch}><option value=""> {needsBranch?"Select branch":"Institution-wide access"} </option>{branches.map(b=><option key={b.id} value={b.id}>{b.display_name}</option>)}</select></label>
           <div className="academic-help">Institution Admin accounts use the platform-controlled onboarding flow. Institution Admins can directly create Admissions, Finance, Teacher/Mentor and Student accounts inside their own institution.</div>
