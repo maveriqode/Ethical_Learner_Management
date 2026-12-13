@@ -1,5 +1,5 @@
 begin;
-select plan(124);
+select plan(126);
 
 -- Synthetic identities only. These fixtures live in the disposable local DB and roll back.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -375,8 +375,9 @@ select throws_ok(
   $q$SELECT public.provision_institution_with_admin('demo-unconfirmed','Demo Unconfirmed','Asia/Kolkata','main','Main Branch','invitee@example.test')$q$,
   '22023','initial_admin_must_have_confirmed_account','initial institution admin must have a confirmed Auth account'
 );
-select set_config('test.provisioned_institution',(public.provision_institution_with_admin('demo-school','Demo School','Asia/Kolkata','main','Main Branch','admin-a@example.test')->>'institutionId'),true);
-select set_config('test.provisioned_branch',(public.provision_institution_with_admin('demo-school-2','Demo School Two','Asia/Kolkata','main','Main Branch','admin-a@example.test')->>'branchId'),true);
+select set_config('test.provisioned_payload',public.provision_institution_with_admin('demo-school','Demo School','Asia/Kolkata','main','Main Branch','admin-a@example.test')::text,true);
+select set_config('test.provisioned_institution',(current_setting('test.provisioned_payload')::jsonb->>'institutionId'),true);
+select set_config('test.provisioned_branch',(current_setting('test.provisioned_payload')::jsonb->>'branchId'),true);
 select ok(length(current_setting('test.provisioned_institution'))>0,'platform super-admin provisions an institution with initial branch and admin');
 select is((select status from public.institutions where id=current_setting('test.provisioned_institution')::uuid),'active','provisioned institution starts active');
 select is((select status from public.branches where id=current_setting('test.provisioned_branch')::uuid),'active','initial branch starts active');
