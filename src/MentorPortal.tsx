@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowRight, BookOpen, CalendarClock, CheckCircle2, ClipboardCheck, GraduationCap, LayoutDashboard, LoaderCircle, LogOut, Menu, RefreshCw, Users, Video, X } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { getSupabaseClient } from "./lib/supabase";
@@ -19,7 +19,6 @@ const titleCase = (value: unknown) => String(value ?? "—").replaceAll("_", " "
 const value = (row: Row, key: string) => row[key] === null || row[key] === undefined || row[key] === "" ? "—" : String(row[key]);
 
 export default function MentorPortal({ user, logout }: Props) {
-  const [assignments, setAssignments] = useState<Row[]>([]);
   const [batches, setBatches] = useState<Row[]>([]);
   const [sessions, setSessions] = useState<Row[]>([]);
   const [classes, setClasses] = useState<Row[]>([]);
@@ -50,7 +49,7 @@ export default function MentorPortal({ user, logout }: Props) {
         Date.parse(x.starts_at) <= now && (!x.ends_at || Date.parse(x.ends_at) > now));
       const batchIds = [...new Set(currentAssignments.map(x => x.batch_id))];
       if (!batchIds.length) {
-        setAssignments([]); setBatches([]); setSessions([]); setClasses([]); setAssessments([]); setSubmissions([]);
+        setBatches([]); setSessions([]); setClasses([]); setAssessments([]); setSubmissions([]);
         return;
       }
       const [batchResult, sessionResult, classResult, assessmentResult] = await Promise.all([
@@ -71,7 +70,6 @@ export default function MentorPortal({ user, logout }: Props) {
         if (submissionResult.error) throw submissionResult.error;
         submissionRows = (submissionResult.data ?? []) as Row[];
       }
-      setAssignments(currentAssignments as Row[]);
       setBatches((batchResult.data ?? []) as Row[]);
       setSessions((sessionResult.data ?? []) as Row[]);
       setClasses((classResult.data ?? []) as Row[]);
@@ -125,7 +123,7 @@ export default function MentorPortal({ user, logout }: Props) {
   const status = (item: unknown) => <span className={"mentor-status mentor-status-" + String(item ?? "unknown").toLowerCase().replaceAll("_", "-")}>{titleCase(item)}</span>;
   const empty = (heading: string, detail: string) => <div className="mentor-empty"><div className="mentor-empty-icon"><BookOpen size={21}/></div><strong>{heading}</strong><p>{detail}</p></div>;
   const batchLabel = (id: unknown) => batchNames.get(String(id)) ?? "Assigned batch";
-  const table = (rows: Row[], columns: Array<{ key: string; label: string; format?: (row: Row) => React.ReactNode }>) =>
+  const table = (rows: Row[], columns: Array<{ key: string; label: string; format?: (row: Row) => ReactNode }>) =>
     <div className="mentor-table-wrap"><table className="mentor-table"><thead><tr>{columns.map(col => <th key={col.key}>{col.label}</th>)}</tr></thead><tbody>
       {rows.map((row, index) => <tr key={String(row.id ?? index)}>{columns.map(col => <td key={col.key}>{col.format ? col.format(row) : value(row, col.key)}</td>)}</tr>)}
     </tbody></table>{!rows.length && empty("Nothing to show yet", "Records will appear here when they are added to your assigned batches.")}</div>;
