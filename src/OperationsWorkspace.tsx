@@ -185,7 +185,7 @@ export default function OperationsWorkspace({module,user,access,onBack}:Props){
   }
   function toMinorUnits(raw:string,label:string,allowZero=false){
     const value=raw.trim();
-    if(!/^\\d{1,12}(?:\\.\\d{1,2})?$/.test(value))throw new Error(label+" must be a valid rupee amount with up to two decimal places.");
+    if(!/^\d{1,12}(?:\.\d{1,2})?$/.test(value))throw new Error(label+" must be a valid rupee amount with up to two decimal places.");
     const [whole,fraction=""]=value.split(".");
     const minor=Number(whole)*100+Number((fraction+"00").slice(0,2));
     if(!Number.isSafeInteger(minor)||minor<0||(!allowZero&&minor===0))throw new Error(label+" is outside the supported amount range.");
