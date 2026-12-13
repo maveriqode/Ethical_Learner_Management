@@ -29,7 +29,7 @@ The repository includes a responsive management workspace shell, React + TypeScr
 
 ## Local setup
 
-1. Install Node.js 20+ and npm.
+1. Install Node.js 22+ and npm (the current Supabase JS dependency line requires Node 22 or newer).
 2. Copy `.env.example` to `.env.local` and set the project URL and public anon/publishable key from the dedicated Supabase project.
 3. For local Edge Functions, copy `supabase/.env.example` to `supabase/.env` or pass it with `npx supabase functions serve --env-file supabase/.env.example`.
 4. Install dependencies with `npm install`.
