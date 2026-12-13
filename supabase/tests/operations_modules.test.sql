@@ -154,8 +154,8 @@ SELECT ok(NOT has_table_privilege('authenticated','public.institutions','DELETE'
 SELECT ok(NOT has_table_privilege('authenticated','public.branches','INSERT'),'branches cannot be inserted directly');
 SELECT ok(NOT has_table_privilege('authenticated','public.branches','UPDATE'),'branch lifecycle cannot be updated directly');
 SELECT ok(NOT has_table_privilege('authenticated','public.branches','DELETE'),'branches cannot be deleted directly');
-SELECT ok(position('initial_admin_must_have_confirmed_account' in pg_get_functiondef('public.provision_institution_with_admin(text,text,text,text,text,text)'::regprocedure))>0,'institution provisioning requires a confirmed administrator account');
-SELECT ok(position('platform_super_admin_cannot_be_initial_tenant_admin' in pg_get_functiondef('public.provision_institution_with_admin(text,text,text,text,text,text)'::regprocedure))>0,'platform super-admin cannot self-assign as tenant admin');
+SELECT ok(position('initial_admin_assignment_requires_verified_onboarding' in pg_get_functiondef('public.provision_institution_with_admin(text,text,text,text,text,text)'::regprocedure))>0,'inline administrator assignment requires verified onboarding');
+SELECT ok(position('adminAssignmentRequired' in pg_get_functiondef('public.provision_institution_with_admin(text,text,text,text,text,text)'::regprocedure))>0,'provisioning response exposes separate administrator onboarding requirement');
 SELECT ok(position('closed_institution_is_terminal' in pg_get_functiondef('public.set_institution_status(uuid,text,text)'::regprocedure))>0,'closed institutions cannot be reactivated');
 SELECT ok(position('closed_branch_is_terminal' in pg_get_functiondef('public.set_branch_status(uuid,text,text)'::regprocedure))>0,'closed branches cannot be reactivated');
 SELECT ok(position('platform_super_admin_required' in pg_get_functiondef('public.provision_institution_with_admin(text,text,text,text,text,text)'::regprocedure))>0,'institution provisioning requires platform super-admin');
