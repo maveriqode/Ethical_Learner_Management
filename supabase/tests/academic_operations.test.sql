@@ -1,6 +1,6 @@
 BEGIN;
 RESET ROLE;
-SELECT plan(63);
+SELECT plan(67);
 
 SELECT has_table('public','admission_enquiries','admission_enquiries table exists');
 SELECT has_table('public','admission_applications','admission_applications table exists');
@@ -75,6 +75,12 @@ SELECT ok(NOT has_function_privilege('anon','public.create_guardian_relationship
 SELECT ok(NOT has_function_privilege('anon','public.verify_guardian_relationship(uuid,text)','EXECUTE'),'anonymous cannot verify guardian relationships');
 SELECT ok(NOT has_function_privilege('anon','public.record_guardian_consent(uuid,text,text,text,text,text,timestamptz)','EXECUTE'),'anonymous cannot record guardian consent');
 SELECT ok(NOT has_function_privilege('anon','public.withdraw_guardian_consent(uuid)','EXECUTE'),'anonymous cannot withdraw guardian consent');
+
+
+SELECT ok(has_function_privilege('authenticated','public.revoke_guardian_relationship(uuid)','EXECUTE'),'authenticated can invoke guarded guardian relationship revocation');
+SELECT ok(NOT has_function_privilege('anon','public.revoke_guardian_relationship(uuid)','EXECUTE'),'anonymous cannot revoke guardian relationships');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='public.revoke_guardian_relationship(uuid)'::regprocedure),'guardian relationship revocation uses security definer');
+SELECT ok(position('lawful_guardian_relationship_required' in pg_get_functiondef('public.record_guardian_consent(uuid,text,text,text,text,text,timestamptz)'::regprocedure))>0,'guardian consent requires an eligible lawful relationship');
 
 SELECT * FROM finish();
 ROLLBACK;
