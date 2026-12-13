@@ -349,7 +349,7 @@ select throws_ok(
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000009","role":"authenticated"}',true);
 select is(public.review_attendance_correction(current_setting('test.attendance_correction_id')::uuid,true,'approved_after_review'),'approved','independent institution administrator can approve the correction');
 select is((select status from public.attendance_records where id=current_setting('test.attendance_record_id')::uuid),'absent','approved correction updates attendance status');
-select is((select last_corrected_by from public.attendance_records where id='aaaaaaaa-7000-4000-8000-000000000001'),'10000000-0000-4000-8000-000000000009'::uuid,'attendance correction records the reviewer identity');
+select is((select last_corrected_by from public.attendance_records where id=current_setting('test.attendance_record_id')::uuid),'10000000-0000-4000-8000-000000000009'::uuid,'attendance correction records the reviewer identity');
 select ok((select last_corrected_at IS NOT NULL from public.attendance_records where id='aaaaaaaa-7000-4000-8000-000000000001'),'attendance correction records its timestamp');
 select is((select status from public.attendance_correction_requests where id=current_setting('test.attendance_correction_id')::uuid),'approved','correction request retains its reviewed state');
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
