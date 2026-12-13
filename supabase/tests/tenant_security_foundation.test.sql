@@ -63,8 +63,7 @@ insert into public.batches (id,institution_id,branch_id,code,display_name) value
  ('aaaaaaaa-3000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','assigned','Assigned'),
  ('aaaaaaaa-3000-4000-8000-000000000002','aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','unassigned','Unassigned');
 insert into public.enrollments (institution_id,branch_id,batch_id,student_profile_id) values
- ('aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-3000-4000-8000-000000000001','aaaaaaaa-2000-4000-8000-000000000003'),
- ('aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-3000-4000-8000-000000000002','aaaaaaaa-2000-4000-8000-000000000004');
+ ('aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-3000-4000-8000-000000000001','aaaaaaaa-2000-4000-8000-000000000003');
 insert into public.mentor_assignments (institution_id,branch_id,batch_id,mentor_user_id) values
  ('aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000011','aaaaaaaa-3000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
 insert into public.invitations (id,request_id,institution_id,scope_type,target_email,requested_role,requested_by,target_user_id,membership_id,status,sent_at,expires_at) values
