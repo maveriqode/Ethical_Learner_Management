@@ -58,16 +58,17 @@
 
 ## Still not complete
 
-- Guardian self-service onboarding, identity-proof verification integration, legal review of age/lawful-guardian basis and notice/retention policy, purpose-specific delegated access grants and guardian portal. The current staff-managed register is an evidence/consent ledger only; it does not grant access. Self-service application submission and bulk student import are also pending.
-- Bulk assignment management and staff offboarding workflow; secure create/end RPCs and admin UI for assigning mentors and ending active assignments are present.
-- Full attendance roster loading, bulk marking, corrections, locking workflow and audit UI.
+- Self-service admission submission and bulk student import; current onboarding is staff-managed and identity-verified invitation based.
+- Guardian self-service onboarding, identity-proof verification integration, legal review of age/lawful-guardian basis and notice/retention policy, purpose-specific delegated access grants and guardian portal. The current staff-managed register is an evidence/consent ledger only; it does not grant access.
+- Bulk mentor assignment management and staff offboarding; secure create/end RPCs and admin UI for assigning mentors and ending active assignments are present.
+- Attendance exports, correction analytics and scheduled attendance reporting; session-time roster loading, bulk marking, locking, correction requests, independent review and audit metadata are implemented.
 - Fee plans/discounts, receipt reversal, refund execution/reconciliation reports and payment gateway integration. Instalment schedules and controlled manual refund approval/evidence recording are implemented.
 - Assessment attachments, student resubmission and richer learner-facing course materials; current submissions are text-only and single-attempt.
 - Live-class provider credentials, secure meeting creation and attendance sync.
 - Automated certificate eligibility rules, PDF generation/signing and public verification endpoint; current issue/revoke lifecycle is admin-controlled but manual.
 - Email/SMS/push delivery provider integration, templates, preferences and delivery logs; current announcement delivery is in-app only.
-- Full dashboard analytics, exports, filters and scheduled reports.
-- Read-only platform super-admin institution/branch directory with platform-role RLS; institution provisioning, suspension controls and complete settings remain pending.
+- Detailed dashboard analytics, filters, scheduled reports and data exports; current CSV export is aggregate branch summary only.
+- Complete institution settings, branding, configuration and delegated platform operations; institution/branch provisioning, lifecycle controls and tenant suspension enforcement are implemented.
 - DPDP/legal review, guardian self-service and delegated access, retention and deletion workflows. The staff-managed consent register is not a legal-compliance determination.
 - Accessibility, browser/mobile E2E, load and penetration tests.
 
