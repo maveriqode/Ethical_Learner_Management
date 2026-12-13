@@ -21,6 +21,8 @@ export default function OperationsWorkspace({module,user,access,onBack}:Props){
   const [scopeKey,setScopeKey]=useState("");
   const scope=scopes.find(s=>s.institutionId+":"+s.branchId===scopeKey)??scopes[0];
   const [rows,setRows]=useState<Row[]>([]);
+  const [receipts,setReceipts]=useState<Row[]>([]);
+  const [showReceiptForm,setShowReceiptForm]=useState(false);
   const [reportCounts,setReportCounts]=useState<Array<[string,number]>>([]);
   const [loading,setLoading]=useState(false);
   const [saving,setSaving]=useState(false);
@@ -42,8 +44,17 @@ export default function OperationsWorkspace({module,user,access,onBack}:Props){
         }));
         setReportCounts(counts);setRows([]);
       }else{
+        if(module==="Fees & finance"){
+          const [invoices,receiptRows]=await Promise.all([
+            db.from("fee_invoices").select("*").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(100),
+            db.from("fee_receipts").select("*").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).order("received_at",{ascending:false}).limit(100)
+          ]);
+          if(invoices.error)throw invoices.error;if(receiptRows.error)throw receiptRows.error;
+          setRows((invoices.data??[]) as Row[]);setReceipts((receiptRows.data??[]) as Row[]);
+        }else{
         const q=await db.from(config.table).select("*").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(100);
         if(q.error)throw q.error;setRows((q.data??[]) as Row[]);
+        }
       }
     }catch(e){setError(e instanceof Error?e.message:"Could not load this module.");}
     finally{setLoading(false);}
@@ -55,29 +66,32 @@ export default function OperationsWorkspace({module,user,access,onBack}:Props){
     try{
       const db=getSupabaseClient();let payload:Record<string,unknown>={institution_id:scope.institutionId,branch_id:scope.branchId};
       if(module==="Assessments")payload={...payload,batch_id:fields.batch_id,title:fields.title?.trim(),assessment_type:fields.assessment_type||"assignment",total_marks:Number(fields.total_marks),instructions:fields.instructions||null,created_by:user.id};
-      if(module==="Fees & finance")payload={...payload,student_profile_id:fields.student_profile_id,invoice_number:fields.invoice_number?.trim(),subtotal_minor:Number(fields.subtotal_minor),tax_minor:Number(fields.tax_minor||0),due_date:fields.due_date||null,description:fields.description||null,created_by:user.id};
+      if(module==="Fees & finance" && showReceiptForm){payload={...payload,invoice_id:fields.invoice_id,amount_minor:Number(fields.amount_minor),currency:(fields.currency||"INR").toUpperCase(),method:fields.method||"upi_manual",reference_note:fields.reference_note||null,recorded_by:user.id,status:"recorded"};}
+      else if(module==="Fees & finance")payload={...payload,student_profile_id:fields.student_profile_id,invoice_number:fields.invoice_number?.trim(),subtotal_minor:Number(fields.subtotal_minor),tax_minor:Number(fields.tax_minor||0),due_date:fields.due_date||null,description:fields.description||null,created_by:user.id};
       if(module==="Live classes")payload={...payload,batch_id:fields.batch_id,title:fields.title?.trim(),provider:fields.provider||"external",join_url:fields.join_url||null,starts_at:new Date(fields.starts_at).toISOString(),ends_at:new Date(fields.ends_at).toISOString(),created_by:user.id};
       if(module==="Certificates")payload={...payload,student_profile_id:fields.student_profile_id,certificate_number:fields.certificate_number?.trim(),title:fields.title?.trim()};
       if(module==="Communication")payload={...payload,title:fields.title?.trim(),body:fields.body?.trim(),audience:fields.audience||"all",status:"draft",created_by:user.id};
       const q=await db.from(config.table).insert(payload);
       if(q.error)throw q.error;
-      setNotice("Record created successfully.");setFields({});setShowForm(false);await load();
+      setNotice("Record created successfully.");setFields({});setShowForm(false);setShowReceiptForm(false);await load();
     }catch(e){setError(e instanceof Error?e.message:"Could not save the record.");}
     finally{setSaving(false);}
   }
   const field=(key:string,label:string,type="text",required=true)=><label key={key}>{label}<input type={type} value={fields[key]??""} onChange={e=>set(key,e.target.value)} required={required}/></label>;
   return <section className="academic-workspace">
     <div className="academic-heading"><div><p className="eyebrow">INSTITUTION OPERATIONS</p><h1>{config.title}</h1><p>{config.description}</p></div><button className="back-button" onClick={onBack}>‹ Back to overview</button></div>
-    <div className="academic-toolbar"><label>Branch scope<select value={scope?scope.institutionId+":"+scope.branchId:""} onChange={e=>setScopeKey(e.target.value)}>{!scopes.length&&<option value="">No active branch access</option>}{scopes.map(s=><option key={s.branchId} value={s.institutionId+":"+s.branchId}>{s.institutionId.slice(0,8)} · {s.branchId.slice(0,8)}</option>)}</select></label><div className="academic-actions"><button className="academic-secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Refresh</button>{module!=="Reports"&&canWrite&&<button className="academic-primary" onClick={()=>setShowForm(v=>!v)}><Plus size={15}/> Create</button>}</div></div>
+    <div className="academic-toolbar"><label>Branch scope<select value={scope?scope.institutionId+":"+scope.branchId:""} onChange={e=>setScopeKey(e.target.value)}>{!scopes.length&&<option value="">No active branch access</option>}{scopes.map(s=><option key={s.branchId} value={s.institutionId+":"+s.branchId}>{s.institutionId.slice(0,8)} · {s.branchId.slice(0,8)}</option>)}</select></label><div className="academic-actions"><button className="academic-secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Refresh</button>{module!=="Reports"&&canWrite&&<><button className="academic-primary" onClick={()=>{setShowForm(v=>!v);setShowReceiptForm(false);}}><Plus size={15}/> Create</button>{module==="Fees & finance"&&<button className="academic-secondary" onClick={()=>{setShowReceiptForm(v=>!v);setShowForm(false);}}><Plus size={15}/> Record receipt</button>}</>}</div></div>
     {error&&<div className="academic-alert academic-error" role="alert"><AlertCircle size={16}/>{error}</div>}{notice&&<div className="academic-alert" role="status">{notice}</div>}
-    {showForm&&<form className="academic-form" onSubmit={submit}><h2>New {config.title.toLowerCase()} record</h2>
+    {(showForm||showReceiptForm)&&<form className="academic-form" onSubmit={submit}><h2>{showReceiptForm?"Record manual fee receipt":`New ${config.title.toLowerCase()} record`}</h2>
       {module==="Assessments"&&<>{field("batch_id","Batch ID")}{field("title","Assessment title")}{field("total_marks","Total marks","number")}<label>Type<select value={fields.assessment_type??"assignment"} onChange={e=>set("assessment_type",e.target.value)}><option value="assignment">Assignment</option><option value="quiz">Quiz</option><option value="exam">Exam</option><option value="project">Project</option></select></label><label>Instructions<textarea value={fields.instructions??""} onChange={e=>set("instructions",e.target.value)}/></label></>}
-      {module==="Fees & finance"&&<>{field("student_profile_id","Learner profile ID")}{field("invoice_number","Invoice number")}{field("subtotal_minor","Subtotal (paise)","number")}{field("tax_minor","Tax (paise)","number",false)}{field("due_date","Due date","date",false)}{field("description","Description","text",false)}<p className="academic-help">Amounts are stored in minor units (₹1 = 100 paise). This creates an invoice only; payment collection is not connected.</p></>}
+      {module==="Fees & finance"&&showReceiptForm&&<>{field("invoice_id","Invoice ID")}{field("amount_minor","Amount (paise)","number")}{field("currency","Currency code","text",false)}<label>Method<select value={fields.method??"upi_manual"} onChange={e=>set("method",e.target.value)}><option value="upi_manual">UPI (manual)</option><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="cheque">Cheque</option><option value="other">Other</option></select></label>{field("reference_note","Reference note","text",false)}<p className="academic-help">Receipt is immutable once recorded. The database checks currency, invoice balance and concurrent overpayments.</p></>}
+      {module==="Fees & finance"&&!showReceiptForm&&<>{field("student_profile_id","Learner profile ID")}{field("invoice_number","Invoice number")}{field("subtotal_minor","Subtotal (paise)","number")}{field("tax_minor","Tax (paise)","number",false)}{field("due_date","Due date","date",false)}{field("description","Description","text",false)}<p className="academic-help">Amounts are stored in minor units (₹1 = 100 paise). This creates an invoice only; payment collection is not connected.</p></>}
       {module==="Live classes"&&<>{field("batch_id","Batch ID")}{field("title","Class title")}{field("starts_at","Starts at","datetime-local")}{field("ends_at","Ends at","datetime-local")}<label>Provider<select value={fields.provider??"external"} onChange={e=>set("provider",e.target.value)}><option value="external">External</option><option value="zoom">Zoom</option><option value="google_meet">Google Meet</option><option value="teams">Microsoft Teams</option></select></label>{field("join_url","Join URL","url",false)}</>}
       {module==="Certificates"&&<>{field("student_profile_id","Learner profile ID")}{field("certificate_number","Certificate number")}{field("title","Certificate title")}<p className="academic-help">New certificates are created as drafts. Issuance requires the authorized review workflow.</p></>}
       {module==="Communication"&&<>{field("title","Announcement title")}<label>Message<textarea required value={fields.body??""} onChange={e=>set("body",e.target.value)}/></label><label>Audience<select value={fields.audience??"all"} onChange={e=>set("audience",e.target.value)}><option value="all">All members</option><option value="students">Students</option><option value="mentors">Mentors</option><option value="staff">Staff</option></select></label></>}
-      <div className="academic-actions"><button type="button" className="academic-secondary" onClick={()=>setShowForm(false)}>Cancel</button><button className="academic-primary" disabled={saving}>{saving?<LoaderCircle className="spin" size={15}/>:<Plus size={15}/>} Save draft</button></div>
+      <div className="academic-actions"><button type="button" className="academic-secondary" onClick={()=>{setShowForm(false);setShowReceiptForm(false);}}>Cancel</button><button className="academic-primary" disabled={saving}>{saving?<LoaderCircle className="spin" size={15}/>:<Plus size={15}/>} Save draft</button></div>
     </form>}
+    {module==="Fees & finance"&&scope&&!loading&&<div className="academic-card"><div className="academic-card-head"><div><h2>Payment receipts</h2><p>{receipts.length} manual receipts · latest 100</p></div></div><div className="academic-table-wrap"><table><thead><tr><th>Invoice ID</th><th>Amount (minor units)</th><th>Method</th><th>Received</th><th>Status</th></tr></thead><tbody>{receipts.map((row,i)=><tr key={String(row.id??i)}><td>{String(row.invoice_id??"").slice(0,8)}…</td><td>{String(row.amount_minor??"—")} {String(row.currency??"INR")}</td><td>{String(row.method??"—")}</td><td>{String(row.received_at??"").slice(0,10)}</td><td>{String(row.status??"—")}</td></tr>)}</tbody></table>{!receipts.length&&<p className="academic-no-data">No receipts recorded yet.</p>}</div></div>}
     {!scope?<div className="academic-empty"><Users size={26}/><h2>No active branch assigned</h2><p>An institution administrator must assign branch access before records can be shown.</p></div>:loading?<div className="academic-empty"><LoaderCircle className="spin" size={24}/> Loading records…</div>:module==="Reports"?<div className="stat-grid">{reportCounts.map(([label,count])=><article className="stat-card" key={label}><div className="stat-top"><span>{label}</span><i className="blue"><Activity size={18}/></i></div><strong className="stat-value">{count}</strong><span className="stat-foot">Visible in selected branch</span></article>)}</div>:<div className="academic-card"><div className="academic-card-head"><div><h2>{config.title} register</h2><p>{rows.length} records shown · latest 100</p></div></div><div className="academic-table-wrap"><table><thead><tr>{config.columns.map(([key,label])=><th key={key}>{label}</th>)}</tr></thead><tbody>{rows.map((row,i)=><tr key={String(row.id??i)}>{config.columns.map(([key])=><td key={key}>{row[key]===null||row[key]===undefined?"—":key.endsWith("_at")?String(row[key]).replace("T"," ").slice(0,16):String(row[key])}</td>)}</tr>)}</tbody></table>{!rows.length&&<p className="academic-no-data">No records available in this branch yet.</p>}</div></div>}
   </section>;
 }
