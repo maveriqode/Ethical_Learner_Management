@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(51);
+SELECT plan(52);
 
 SELECT has_table('public','fee_invoices');
 SELECT has_table('public','fee_receipts');
@@ -64,6 +64,8 @@ SELECT ok(NOT has_table_privilege('authenticated','public.user_notifications','U
 SELECT ok(has_column_privilege('authenticated','public.user_notifications','read_at','UPDATE'),'recipients can update only their notification read marker');
 
 SELECT ok(has_function_privilege('authenticated','public.create_academic_batch(uuid,uuid,text,text)','EXECUTE'),'authenticated may invoke role-guarded batch creation RPC');
+
+SELECT ok(has_function_privilege('authenticated','public.grade_assessment_submission(uuid,numeric,text)','EXECUTE'),'authenticated may invoke batch-scoped assessment grading RPC');
 
 SELECT * FROM finish();
 ROLLBACK;
