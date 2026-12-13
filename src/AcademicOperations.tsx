@@ -17,6 +17,7 @@ export default function AcademicOperations({ module, user, access, onBack }: Pro
   const [enquiries, setEnquiries] = useState<AdmissionEnquiry[]>([]);
   const [applications, setApplications] = useState<AdmissionApplication[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
+  const [batches,setBatches]=useState<Array<{id:string;code:string;display_name:string;status:string}>>([]);
   const [learners, setLearners] = useState<Array<{id:string;display_name:string;status:string;branch_id:string}>>([]);
   const [mentors, setMentors] = useState<Array<{id:string;display_name:string;status:string;branch_id:string;mentor_user_id:string}>>([]);
   const [mentorAssignments,setMentorAssignments] = useState<Array<{id:string;batch_id:string;mentor_user_id:string;status:string;starts_at:string}>>([]);
@@ -39,6 +40,9 @@ export default function AcademicOperations({ module, user, access, onBack }: Pro
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [showBatchForm,setShowBatchForm]=useState(false);
+  const [batchCode,setBatchCode]=useState("");
+  const [batchName,setBatchName]=useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -54,7 +58,11 @@ export default function AcademicOperations({ module, user, access, onBack }: Pro
         const [e, a] = await Promise.all([listAdmissionEnquiries(scope.institutionId, scope.branchId), listAdmissionApplications(scope.institutionId, scope.branchId)]);
         setEnquiries(e); setApplications(a);
       } else if (module === "Courses & batches") {
-        setCourses(await listCourses(scope.institutionId, scope.branchId));
+        const [courseRows,batchRows]=await Promise.all([
+          listCourses(scope.institutionId,scope.branchId),
+          db.from("batches").select("id,code,display_name,status").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).order("display_name")
+        ]);
+        if(batchRows.error)throw batchRows.error;setCourses(courseRows);setBatches(batchRows.data??[]);
       } else if (module === "Learners") {
         const {data,error:queryError}=await db.from("student_profiles").select("id,display_name,status,branch_id").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).order("display_name");
         if(queryError) throw queryError; setLearners(data??[]);
@@ -82,16 +90,21 @@ export default function AcademicOperations({ module, user, access, onBack }: Pro
       if(module === "Admissions") {
         await createAdmissionEnquiry({institutionId:scope.institutionId,branchId:scope.branchId,fullName:name,email,phone,actorUserId:user.id});
         setNotice("Enquiry saved."); setName(""); setEmail(""); setPhone("");
+      } else if(module === "Courses & batches" && showBatchForm) {
+        const {error:rpcError}=await getSupabaseClient().rpc("create_academic_batch",{p_institution_id:scope.institutionId,p_branch_id:scope.branchId,p_code:batchCode,p_display_name:batchName});
+        if(rpcError)throw rpcError;setNotice("Batch created.");setBatchCode("");setBatchName("");
       } else if(module === "Courses & batches") {
         await createCourse({institutionId:scope.institutionId,branchId:scope.branchId,code:courseCode,name:courseName,actorUserId:user.id});
         setNotice("Course created."); setCourseCode(""); setCourseName("");
       }
-      setShowForm(false); await reload();
+      setShowForm(false);setShowBatchForm(false); await reload();
     } catch(cause) { setError(cause instanceof Error ? cause.message : "The record could not be saved."); }
     finally { setSaving(false); }
   }
 
-  const canCreate = module === "Admissions" || module === "Courses & batches";
+  const canManageCourses = Boolean(scope&&access?.memberships.some(m=>m.institutionId===scope.institutionId&&m.membershipStatus==="active"&&m.roles.some(r=>r.role==="admin"&&r.status==="active")));
+  const canCreate = module === "Admissions" && canManageAdmissions || module === "Courses & batches" && canManageCourses;
+  const canCreateBatch = module==="Courses & batches"&&canManageAdmissions;
   const canManageMentors = Boolean(scope&&access?.memberships.some(m=>m.institutionId===scope.institutionId&&m.membershipStatus==="active"&&m.roles.some(r=>r.role==="admin"&&r.status==="active")));
   const canManageAdmissions = Boolean(scope&&access?.memberships.some(m=>m.institutionId===scope.institutionId&&m.membershipStatus==="active"&&m.roles.some(r=>["admin","admissions"].includes(r.role)&&r.status==="active")));
   const canCreateAttendanceSession = canManageAdmissions;
@@ -165,9 +178,10 @@ export default function AcademicOperations({ module, user, access, onBack }: Pro
         {!scopes.length && <option value="">No active branch access</option>}
         {scopes.map(s=><option key={s.branchId} value={`${s.institutionId}:${s.branchId}`}>{s.institutionId.slice(0,8)} · {s.branchId.slice(0,8)}</option>)}
       </select></label>
-      <div className="academic-actions"><button className="academic-secondary" onClick={()=>void reload()} disabled={loading}><RefreshCw size={15}/> Refresh</button>{canCreate&&<button className="academic-primary" onClick={()=>setShowForm(v=>!v)} disabled={!scope}><Plus size={16}/> Add {module==="Admissions"?"enquiry":"course"}</button>}</div>
+      <div className="academic-actions"><button className="academic-secondary" onClick={()=>void reload()} disabled={loading}><RefreshCw size={15}/> Refresh</button>{canCreate&&<button className="academic-primary" onClick={()=>{setShowForm(v=>!v);setShowBatchForm(false);}} disabled={!scope}><Plus size={16}/> Add {module==="Admissions"?"enquiry":"course"}</button>}{canCreateBatch&&<button className="academic-secondary" onClick={()=>{setShowBatchForm(v=>!v);setShowForm(false);}} disabled={!scope}><Plus size={16}/> Add batch</button>}</div>
     </div>
     {error&&<div className="academic-alert academic-error" role="alert">{error}</div>}{notice&&<div className="academic-alert" role="status">{notice}</div>}
+    {showBatchForm&&canCreateBatch&&<form className="academic-form" onSubmit={submit}><h2>New batch</h2><label>Batch code<input value={batchCode} onChange={e=>setBatchCode(e.target.value)} required maxLength={80}/></label><label>Batch name<input value={batchName} onChange={e=>setBatchName(e.target.value)} required maxLength={160}/></label><div className="academic-actions"><button type="button" className="academic-secondary" onClick={()=>setShowBatchForm(false)}>Cancel</button><button className="academic-primary" disabled={saving}>{saving?<LoaderCircle className="spin" size={15}/>:<Plus size={15}/>} Create batch</button></div></form>}
     {showForm&&canCreate&&<form className="academic-form" onSubmit={submit}>
       <h2>{module==="Admissions"?"New admission enquiry":"New course"}</h2>
       {module==="Admissions"?<><label>Applicant name<input value={name} onChange={e=>setName(e.target.value)} required maxLength={160}/></label><label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} maxLength={254}/></label><label>Phone<input value={phone} onChange={e=>setPhone(e.target.value)} maxLength={24}/></label></>:<><label>Course code<input value={courseCode} onChange={e=>setCourseCode(e.target.value)} required maxLength={40}/></label><label>Course name<input value={courseName} onChange={e=>setCourseName(e.target.value)} required maxLength={160}/></label></>}
@@ -175,7 +189,7 @@ export default function AcademicOperations({ module, user, access, onBack }: Pro
     </form>}
     {!scope?<div className="academic-empty"><Activity size={26}/><h2>No active branch assigned</h2><p>An institution administrator must assign your account to an active branch before records can be shown.</p></div>:loading?<div className="academic-empty"><LoaderCircle className="spin" size={24}/> Loading institution records…</div>:<div className="academic-card">
       {module==="Admissions"&&<><div className="academic-card-head"><div><h2>Enquiry pipeline</h2><p>{enquiries.length} enquiries · {applications.length} applications</p></div></div><div className="academic-table-wrap"><table><thead><tr><th>Applicant</th><th>Contact</th><th>Interest</th><th>Status</th><th>Created</th></tr></thead><tbody>{enquiries.map(row=><tr key={row.id}><td>{row.full_name}</td><td>{row.email??row.phone??"—"}</td><td>{row.course_interest??"—"}</td><td>{canManageAdmissions?<select aria-label={"Status for "+row.full_name} value={row.status} onChange={e=>void changeEnquiryStatus(row.id,e.target.value as "new"|"contacted"|"qualified"|"converted"|"closed")}><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="converted">Converted</option><option value="closed">Closed</option></select>:<span className="academic-status">{row.status}</span>}</td><td>{new Date(row.created_at).toLocaleDateString("en-IN")}</td></tr>)}</tbody></table>{!enquiries.length&&<p className="academic-no-data">No admission enquiries in this branch yet.</p>}</div><h3 className="academic-subhead">Applications</h3><div className="academic-table-wrap"><table><thead><tr><th>Applicant</th><th>Email</th><th>Status</th><th>Submitted</th></tr></thead><tbody>{applications.map(row=><tr key={row.id}><td>{row.applicant_name}</td><td>{row.applicant_email??"—"}</td><td>{canManageAdmissions&&["submitted","under_review"].includes(row.status)?<select aria-label={"Review "+row.applicant_name} value={row.status} onChange={e=>void reviewApplication(row.id,e.target.value as "under_review"|"approved"|"rejected")}><option value="submitted">Submitted</option><option value="under_review">Under review</option><option value="approved">Approve</option><option value="rejected">Reject</option></select>:<span className="academic-status">{row.status}</span>}</td><td>{row.submitted_at?new Date(row.submitted_at).toLocaleDateString("en-IN"):"—"}</td></tr>)}</tbody></table>{!applications.length&&<p className="academic-no-data">No applications have been submitted.</p>}</div></>}
-      {module==="Courses & batches"&&<><div className="academic-card-head"><div><h2>Courses</h2><p>{courses.length} courses in this branch</p></div></div><div className="academic-table-wrap"><table><thead><tr><th>Code</th><th>Course</th><th>Duration</th><th>Status</th></tr></thead><tbody>{courses.map(row=><tr key={row.id}><td>{row.code}</td><td>{row.name}</td><td>{row.duration_days? `${row.duration_days} days`:"—"}</td><td><span className="academic-status">{row.status}</span></td></tr>)}</tbody></table>{!courses.length&&<p className="academic-no-data">No courses created for this branch yet.</p>}</div></>}
+      {module==="Courses & batches"&&<><div className="academic-card-head"><div><h2>Courses</h2><p>{courses.length} courses in this branch</p></div></div><div className="academic-table-wrap"><table><thead><tr><th>Code</th><th>Course</th><th>Duration</th><th>Status</th></tr></thead><tbody>{courses.map(row=><tr key={row.id}><td>{row.code}</td><td>{row.name}</td><td>{row.duration_days? `${row.duration_days} days`:"—"}</td><td><span className="academic-status">{row.status}</span></td></tr>)}</tbody></table>{!courses.length&&<p className="academic-no-data">No courses created for this branch yet.</p>}</div><h3 className="academic-subhead">Batches</h3><div className="academic-table-wrap"><table><thead><tr><th>Code</th><th>Batch</th><th>Status</th></tr></thead><tbody>{batches.map(row=><tr key={row.id}><td>{row.code}</td><td>{row.display_name}</td><td><span className="academic-status">{row.status}</span></td></tr>)}</tbody></table>{!batches.length&&<p className="academic-no-data">No batches created for this branch yet.</p>}</div></>}
       {module==="Learners"&&<><div className="academic-card-head"><div><h2>Learner directory</h2><p>{learners.length} visible learner profiles</p></div></div><div className="academic-table-wrap"><table><thead><tr><th>Learner</th><th>Profile ID</th><th>Status</th></tr></thead><tbody>{learners.map(row=><tr key={row.id}><td>{row.display_name}</td><td>{row.id.slice(0,8)}…</td><td><span className="academic-status">{row.status}</span></td></tr>)}</tbody></table>{!learners.length&&<p className="academic-no-data">No learner profiles available in this branch.</p>}</div></>}
       {module==="Mentors & staff"&&<><div className="academic-card-head"><div><h2>Mentor directory</h2><p>{mentors.length} visible mentor profiles</p></div>{canManageMentors&&<button className="academic-primary" onClick={()=>setShowAssignmentForm(v=>!v)}><Plus size={15}/> Assign to batch</button>}</div>
       {showAssignmentForm&&canManageMentors&&<form className="academic-form" onSubmit={assignMentor}><h3>Assign active mentor</h3><label>Mentor<select required value={assignmentMentorId} onChange={e=>setAssignmentMentorId(e.target.value)}><option value="">Select mentor</option>{mentors.filter(m=>m.status==="active").map(m=><option key={m.mentor_user_id} value={m.mentor_user_id}>{m.display_name}</option>)}</select></label><label>Batch ID<input required value={assignmentBatchId} onChange={e=>setAssignmentBatchId(e.target.value)} placeholder="Paste batch UUID"/></label><div className="academic-actions"><button type="button" className="academic-secondary" onClick={()=>setShowAssignmentForm(false)}>Cancel</button><button className="academic-primary" disabled={saving}>{saving?<LoaderCircle className="spin" size={15}/>:<Plus size={15}/>} Assign mentor</button></div></form>}
