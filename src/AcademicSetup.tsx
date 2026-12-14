@@ -19,14 +19,14 @@ export default function AcademicSetup({ onNavigate, onOpenUsers }: Props) {
     <div className="academic-alert"><ShieldCheck size={16}/> Secure setup · All records remain institution- and branch-scoped. Existing approval and first-login password rules stay in force.</div>
     <div className="academic-card">
       <div className="academic-card-head"><div><h2>Set up your academic workspace</h2><p>Complete these steps in order. You can return to any step later.</p></div></div>
-      <div className="academic-setup-steps">
+      <div style={{display:"grid",gap:12,marginTop:18}}>
         {steps.map((step, index) => {
           const Icon = step.icon;
-          return <article className="academic-setup-step" key={step.number}>
-            <div className="academic-setup-step-number">{step.number}</div>
-            <div className="academic-setup-step-icon"><Icon size={19}/></div>
-            <div className="academic-setup-step-copy"><h3>{step.title}</h3><p>{step.description}</p><small>{step.detail}</small></div>
-            <button className="academic-primary" onClick={() => step.run(props)}>{step.action}<ArrowRight size={15}/></button>
+          return <article key={step.number} style={{display:"grid",gridTemplateColumns:"42px 42px minmax(0,1fr) auto",alignItems:"center",gap:14,padding:16,border:"1px solid #e7ebf2",borderRadius:13,background:"#fff"}}>
+            <div style={{fontSize:12,fontWeight:800,color:"#7469d8"}}>{step.number}</div>
+            <div style={{width:40,height:40,borderRadius:11,display:"grid",placeItems:"center",background:"#f0efff",color:"#6258d4"}}><Icon size={19}/></div>
+            <div style={{minWidth:0}}><h3 style={{margin:"0 0 5px",fontSize:14,color:"#27334b"}}>{step.title}</h3><p style={{margin:"0 0 5px",fontSize:12,lineHeight:1.5,color:"#748096"}}>{step.description}</p><small style={{fontSize:11,color:"#929bad"}}>{step.detail}</small></div>
+            <button className="academic-primary" style={{display:"inline-flex",alignItems:"center",gap:8,whiteSpace:"nowrap"}} onClick={() => step.run(props)}>{step.action}<ArrowRight size={15}/></button>
           </article>;
         })}
       </div>
