@@ -98,12 +98,33 @@ export default function AcademicOperations({ module, user, access, onBack }: Pro
         if(enrollmentRows.error)throw enrollmentRows.error;if(batchRows.error)throw batchRows.error;if(contactRows.error)throw contactRows.error;
         setLearners(profileRows);setLearnerEnrollments(enrollmentRows.data??[]);setBatches(batchRows.data??[]);setLearnerContacts(contactRows.data??[]);
       } else if (module === "Mentors & staff") {
-        const [mentorResult,assignmentResult]=await Promise.all([
-          db.from("mentor_profiles").select("id,display_name,status,branch_id,mentor_user_id").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).order("display_name"),
+        // The canonical source of mentor eligibility is the active, branch-scoped
+        // role assignment created by account provisioning. mentor_profiles is an
+        // optional directory extension and may not exist for directly provisioned users.
+        const [mentorRoleResult,assignmentResult]=await Promise.all([
+          db.from("role_assignments").select("user_id,branch_id,status,starts_at,ends_at")
+            .eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId)
+            .eq("role","mentor").eq("scope_type","branch").eq("status","active"),
           db.from("mentor_assignments").select("id,batch_id,mentor_user_id,status,starts_at").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).order("starts_at",{ascending:false})
         ]);
-        if(mentorResult.error) throw mentorResult.error;if(assignmentResult.error) throw assignmentResult.error;
-        setMentors(mentorResult.data??[]);setMentorAssignments(assignmentResult.data??[]);
+        if(mentorRoleResult.error) throw mentorRoleResult.error;if(assignmentResult.error) throw assignmentResult.error;
+        const now=Date.now();
+        const eligibleMentorRoles=(mentorRoleResult.data??[]).filter(row =>
+          Date.parse(row.starts_at)<=now && (!row.ends_at || Date.parse(row.ends_at)>now));
+        const mentorUserIds=[...new Set(eligibleMentorRoles.map(row=>row.user_id))];
+        const profileResult=mentorUserIds.length
+          ? await db.from("user_profiles").select("user_id,display_name").in("user_id",mentorUserIds)
+          : {data:[],error:null};
+        if(profileResult.error) throw profileResult.error;
+        const mentorNames=new Map((profileResult.data??[]).map(row=>[row.user_id,row.display_name]));
+        setMentors(eligibleMentorRoles.map(row=>({
+          id:row.user_id,
+          mentor_user_id:row.user_id,
+          display_name:mentorNames.get(row.user_id)??"Mentor account",
+          status:row.status,
+          branch_id:row.branch_id??scope.branchId
+        })).sort((a,b)=>a.display_name.localeCompare(b.display_name)));
+        setMentorAssignments(assignmentResult.data??[]);
       } else if (module === "Attendance") {
         const [sessionRows,recordRows,correctionRows,batchRows]=await Promise.all([
           db.from("attendance_sessions").select("id,session_date,starts_at,ends_at,status,batch_id").eq("institution_id",scope.institutionId).eq("branch_id",scope.branchId).order("session_date",{ascending:false}).limit(100),
