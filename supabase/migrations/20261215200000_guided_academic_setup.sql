@@ -72,6 +72,8 @@ DECLARE
   v_institution_id uuid;
   v_branch_id uuid;
   v_student_id uuid;
+  v_enrollment_id uuid;
+  v_existing_status text;
   v_inserted integer := 0;
 BEGIN
   IF p_student_profile_ids IS NULL
@@ -108,26 +110,30 @@ BEGIN
 
     PERFORM pg_advisory_xact_lock(hashtextextended(p_batch_id::text || ':' || v_student_id::text,0));
 
-    IF NOT EXISTS (
-      SELECT 1 FROM public.enrollments e
-      WHERE e.institution_id=v_institution_id AND e.branch_id=v_branch_id
-        AND e.batch_id=p_batch_id AND e.student_profile_id=v_student_id
-        AND e.status='active'
-    ) THEN
+    v_enrollment_id := NULL;
+    v_existing_status := NULL;
+    SELECT id,status INTO v_enrollment_id,v_existing_status
+    FROM public.enrollments
+    WHERE institution_id=v_institution_id AND branch_id=v_branch_id
+      AND batch_id=p_batch_id AND student_profile_id=v_student_id
+    FOR UPDATE;
+
+    IF v_enrollment_id IS NULL THEN
       INSERT INTO public.enrollments(institution_id,branch_id,batch_id,student_profile_id,status,starts_at)
-      VALUES(v_institution_id,v_branch_id,p_batch_id,v_student_id,'active',statement_timestamp());
-
-      INSERT INTO public.audit_events(institution_id,branch_id,actor_user_id,action,entity_type,entity_id,request_id,outcome)
-      VALUES(v_institution_id,v_branch_id,auth.uid(),'academic.learner.enrolled','enrollments',(
-        SELECT e.id FROM public.enrollments e
-        WHERE e.institution_id=v_institution_id AND e.branch_id=v_branch_id
-          AND e.batch_id=p_batch_id AND e.student_profile_id=v_student_id
-          AND e.status='active'
-        ORDER BY e.created_at DESC LIMIT 1
-      ),gen_random_uuid(),'accepted');
-
-      v_inserted := v_inserted + 1;
+      VALUES(v_institution_id,v_branch_id,p_batch_id,v_student_id,'active',statement_timestamp())
+      RETURNING id INTO v_enrollment_id;
+    ELSIF v_existing_status <> 'active' THEN
+      UPDATE public.enrollments
+      SET status='active',starts_at=statement_timestamp(),ends_at=NULL,updated_at=statement_timestamp()
+      WHERE id=v_enrollment_id;
+    ELSE
+      CONTINUE;
     END IF;
+
+    INSERT INTO public.audit_events(institution_id,branch_id,actor_user_id,action,entity_type,entity_id,request_id,outcome)
+    VALUES(v_institution_id,v_branch_id,auth.uid(),'academic.learner.enrolled','enrollments',v_enrollment_id,gen_random_uuid(),'accepted');
+
+    v_inserted := v_inserted + 1;
   END LOOP;
 
   RETURN v_inserted;
