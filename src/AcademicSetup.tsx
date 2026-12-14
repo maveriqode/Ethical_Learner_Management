@@ -6,7 +6,6 @@ import { createCourse, listCourses, type Course } from "./lib/academic-operation
 import { getSupabaseClient } from "./lib/supabase";
 
 type Props = { user: User; access: AccessContext | null; onBack: () => void; onOpenUsers: () => void };
-type Scope = { institutionId: string; branchId: string };
 type Batch = { id: string; code: string; display_name: string; status: string; course_id: string | null };
 type Person = { id: string; display_name: string; user_id?: string; status: string };
 type Credentials = { loginId: string; password: string; displayName: string; role: "mentor" | "student" };
