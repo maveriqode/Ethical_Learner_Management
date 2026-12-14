@@ -3,6 +3,7 @@ import { Activity, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, ChevronDo
 import { AuthExperience } from "./AuthExperience";
 import AccessManagement from "./AccessManagement";
 import AcademicOperations from "./AcademicOperations";
+import AcademicSetup from "./AcademicSetup";
 import OperationsWorkspace from "./OperationsWorkspace";
 import StudentPortal from "./StudentPortal";
 import MentorPortal from "./MentorPortal";
@@ -17,7 +18,7 @@ import type { AccessContext } from "./lib/tenant-security";
 import type { User } from "@supabase/supabase-js";
 
 const groups = [
-  { name: "Workspace", items: [["Overview", LayoutDashboard], ["Admissions", FileText], ["Learners", GraduationCap], ["Guardians & consent", ShieldCheck], ["Courses & batches", BookOpen], ["Mentors & staff", Users]] },
+  { name: "Workspace", items: [["Overview", LayoutDashboard], ["Academic Setup", GraduationCap], ["Admissions", FileText], ["Learners", GraduationCap], ["Guardians & consent", ShieldCheck], ["Courses & batches", BookOpen], ["Mentors & staff", Users]] },
   { name: "Operations", items: [["Attendance", ClipboardCheck], ["Assessments", CheckCircle2], ["Fees & finance", Wallet], ["Live classes", Video], ["Certificates", FileBadge], ["Communication", MessageSquare]] },
   { name: "Insights", items: [["Reports", Activity]] },
 ] as const;
@@ -34,6 +35,7 @@ const descriptions: Record<string,string> = {
   Certificates:"Review eligibility, issue and verify certificates.",
   Communication:"Keep institution communication organised.",
   Reports:"Explore academic, operational and finance reports.",
+  "Academic Setup":"Guided setup for mentors, courses, batches and learner assignments.",
   Settings:"Manage institution configuration and access controls.",
 };
 
@@ -104,7 +106,7 @@ function ManagementShell({user,access,logout,navigate}:{user:User;access:AccessC
               <button onClick={()=>go("Fees & finance")}><Wallet size={17}/><span><strong>Review finance</strong><small>Invoices, receipts and instalments</small></span><ArrowUpRight size={15}/></button>
             </div>
           </section>
-        </> : active==="Guardians & consent" ? <GuardianConsent user={user} access={access} onBack={()=>go("Overview")}/> : (["Admissions","Learners","Courses & batches","Mentors & staff","Attendance"].includes(active)) ? <AcademicOperations module={active as "Admissions"|"Learners"|"Courses & batches"|"Mentors & staff"|"Attendance"} user={user} access={access} onBack={()=>go("Overview")}/> : (["Assessments","Fees & finance","Live classes","Certificates","Communication","Reports"].includes(active)) ? <OperationsWorkspace module={active as "Assessments"|"Fees & finance"|"Live classes"|"Certificates"|"Communication"|"Reports"} user={user} access={access} onBack={()=>go("Overview")}/> : active==="Settings" ? <InstitutionSettings access={access} onBack={()=>go("Overview")}/> : <section className="module-page"><div className="module-icon"><ShieldCheck size={25}/></div><p className="eyebrow">WORKSPACE MODULE</p><h1>{active}</h1><p>{descriptions[active]??"Configure your institution workspace and security settings."}</p><div className="module-status-card"><div><ShieldCheck size={20}/></div><section><strong>Secure module foundation</strong><p>This module follows the approved product architecture. Data access, role permissions and workflows will be connected after the database foundation is implemented and verified.</p></section><small>In build</small></div><button className="back-button" onClick={()=>go("Overview")}>‹ &nbsp;Back to overview</button></section>}
+        </> : active==="Academic Setup" ? <AcademicSetup user={user} access={access} onBack={()=>go("Overview")} onOpenUsers={()=>navigate("/users")}/> : active==="Guardians & consent" ? <GuardianConsent user={user} access={access} onBack={()=>go("Overview")}/> : (["Admissions","Learners","Courses & batches","Mentors & staff","Attendance"].includes(active)) ? <AcademicOperations module={active as "Admissions"|"Learners"|"Courses & batches"|"Mentors & staff"|"Attendance"} user={user} access={access} onBack={()=>go("Overview")}/> : (["Assessments","Fees & finance","Live classes","Certificates","Communication","Reports"].includes(active)) ? <OperationsWorkspace module={active as "Assessments"|"Fees & finance"|"Live classes"|"Certificates"|"Communication"|"Reports"} user={user} access={access} onBack={()=>go("Overview")}/> : active==="Settings" ? <InstitutionSettings access={access} onBack={()=>go("Overview")}/> : <section className="module-page"><div className="module-icon"><ShieldCheck size={25}/></div><p className="eyebrow">WORKSPACE MODULE</p><h1>{active}</h1><p>{descriptions[active]??"Configure your institution workspace and security settings."}</p><div className="module-status-card"><div><ShieldCheck size={20}/></div><section><strong>Secure module foundation</strong><p>This module follows the approved product architecture. Data access, role permissions and workflows will be connected after the database foundation is implemented and verified.</p></section><small>In build</small></div><button className="back-button" onClick={()=>go("Overview")}>‹ &nbsp;Back to overview</button></section>}
         <footer className="page-footer"><span>ETHICAL LEARNER MANAGEMENT OS</span><span>Independent workspace · Security-first architecture</span></footer>
       </div>
     </main>
