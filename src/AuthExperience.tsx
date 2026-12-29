@@ -83,7 +83,7 @@ export function LoginScreen({ invitationId, unavailable }: { invitationId?: stri
         if (loginError || !data?.session?.access_token || !data.session.refresh_token) {
           setError("We couldn’t sign you in with those details. Check your Login ID and password, then try again.");
         } else {
-          const { data: sessionData, error: sessionError } = await getSupabaseClient().auth.setSession(data.session);
+          const { data: sessionData, error: sessionError } = await withRequestTimeout(getSupabaseClient().auth.setSession(data.session));
           if (sessionError) {
             setError("Sign-in could not be completed. Please try again.");
           } else if (sessionData.session?.user.app_metadata?.must_change_password !== true) {
@@ -94,10 +94,10 @@ export function LoginScreen({ invitationId, unavailable }: { invitationId?: stri
               accessData = accessResult.data;
               accessError = accessResult.error;
             } catch (cause) {
-              await getSupabaseClient().auth.signOut();
               setError(cause instanceof Error && cause.message === "request_timeout"
                 ? "Your account was verified, but institution permissions took too long to load. Please try again."
                 : "We couldn’t verify your portal permissions right now. Please try again.");
+              void getSupabaseClient().auth.signOut().catch(() => undefined);
               return;
             }
             const roleIsAssigned = selectedRole === "super_admin"
@@ -107,11 +107,11 @@ export function LoginScreen({ invitationId, unavailable }: { invitationId?: stri
                   membership.roles.some(role => role.role === selectedRole && role.status === "active")
                 ));
             if (accessError || !accessData) {
-              await getSupabaseClient().auth.signOut();
               setError("We couldn’t verify your portal permissions right now. Please try again.");
+              void getSupabaseClient().auth.signOut().catch(() => undefined);
             } else if (!roleIsAssigned) {
-              await getSupabaseClient().auth.signOut();
               setError("This account is not assigned to the selected portal. Choose the portal matching your Login ID or contact your institution administrator.");
+              void getSupabaseClient().auth.signOut().catch(() => undefined);
             } else {
               // UI routing preference only. Access is still verified from the trusted access context.
               sessionStorage.setItem("ethical_learner_portal", JSON.stringify({
