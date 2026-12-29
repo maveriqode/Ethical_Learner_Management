@@ -56,7 +56,7 @@ function ManagementShell({user,access,logout,navigate}:{user:User;access:AccessC
   const isHome = active === "Overview";
   const canManageAccess=Boolean(access?.memberships.some(m=>m.membershipStatus==="active"&&m.roles.some(r=>r.role==="admin"&&r.status==="active"&&r.scope==="institution")));
   const activeRoles=Array.from(new Set([...(access?.platformRoles??[]).filter(r=>r.status==="active").map(r=>r.role),...(access?.memberships.flatMap(m=>m.roles.filter(r=>r.status==="active").map(r=>r.role))??[])]));
-  const preferredPortal=useMemo(()=>{try{const value=JSON.parse(sessionStorage.getItem("ethical_learner_portal")??"null") as {userId?:string;role?:string}|null;return (value?.userId===access?.userId||value?.userId===user.id)?value.role??null:null;}catch{return null;}},[access?.userId,user.id,portalPreferenceVersion]);
+  const preferredPortal=useMemo(()=>{try{const value=JSON.parse(sessionStorage.getItem("ethical_learner_portal")??"null") as {userId?:string;role?:string}|null;return (value && (value.userId===access?.userId||value.userId===user.id))?value.role??null:null;}catch{return null;}},[access?.userId,user.id,portalPreferenceVersion]);
   const hasSelectedPortal=(role:string)=>preferredPortal===role&&activeRoles.includes(role as (typeof activeRoles)[number]);
   const hasExplicitPortal=activeRoles.some(role=>hasSelectedPortal(role));
   const initials=(user.email??"EL").slice(0,2).toUpperCase();
