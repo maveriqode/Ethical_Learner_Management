@@ -86,6 +86,12 @@ export function LoginScreen({ invitationId, unavailable }: { invitationId?: stri
             } else if (!roleIsAssigned) {
               await getSupabaseClient().auth.signOut();
               setError("This account is not assigned to the selected portal. Choose the portal matching your Login ID or contact your institution administrator.");
+            } else {
+              // UI routing preference only. Access is still verified from the trusted access context.
+              sessionStorage.setItem("ethical_learner_portal", JSON.stringify({
+                userId: accessData.userId ?? sessionData.session?.user.id,
+                role: selectedRole
+              }));
             }
           }
         }
@@ -308,9 +314,9 @@ export function AuthExperience({ children }: { children: (state: AuthRenderState
   // created identity. This flag controls UX only; the database does not trust it.
   const [accessReady,setAccessReady]=useState(false);
   const refreshAccess=useCallback(async()=>{try{const {data,error}=await getAccessContext();if(error)throw error;setAccess(data??null);}catch{setAccess(null);}finally{setAccessReady(true);}},[]);
-  const logout=useCallback(async()=>{if(isSupabaseConfigured)await getSupabaseClient().auth.signOut();setSession(null);setAccess(null);setPage("login");go("/login");},[]);
+  const logout=useCallback(async()=>{sessionStorage.removeItem("ethical_learner_portal");if(isSupabaseConfigured)await getSupabaseClient().auth.signOut();setSession(null);setAccess(null);setPage("login");go("/login");},[]);
   useEffect(()=>{const pop=()=>setPage(currentPage());window.addEventListener("popstate",pop);return()=>window.removeEventListener("popstate",pop);},[]);
-  useEffect(()=>{if(!isSupabaseConfigured)return;let active=true;const client=getSupabaseClient();client.auth.getSession().then(async({data})=>{if(!active)return;const current=data.session;if(current){const {data:userData,error}=await client.auth.getUser();if(!active)return;if(error||!userData.user){await client.auth.signOut();setSession(null);}else setSession(current);}setAuthReady(true);}).catch(()=>{if(active){setSession(null);setAuthReady(true);}});const {data:{subscription}}=client.auth.onAuthStateChange((_event,next)=>{if(!active)return;setSession(next);if(_event==="SIGNED_OUT"){setAccess(null);setAccessReady(false);}});return()=>{active=false;subscription.unsubscribe();};},[]);
+  useEffect(()=>{if(!isSupabaseConfigured)return;let active=true;const client=getSupabaseClient();client.auth.getSession().then(async({data})=>{if(!active)return;const current=data.session;if(current){const {data:userData,error}=await client.auth.getUser();if(!active)return;if(error||!userData.user){await client.auth.signOut();setSession(null);}else setSession(current);}setAuthReady(true);}).catch(()=>{if(active){setSession(null);setAuthReady(true);}});const {data:{subscription}}=client.auth.onAuthStateChange((_event,next)=>{if(!active)return;setSession(next);if(_event==="SIGNED_OUT"){sessionStorage.removeItem("ethical_learner_portal");setAccess(null);setAccessReady(false);}});return()=>{active=false;subscription.unsubscribe();};},[]);
   useEffect(()=>{if(session){setAccessReady(false);void refreshAccess();}else{setAccess(null);setAccessReady(false);}},[session,refreshAccess]);
   if(!authReady)return <AuthCard><div className="auth-form-wrap auth-loading"><LoaderCircle className="spin"/><p>Checking your secure session…</p></div></AuthCard>;
   if(page==="activate-admin")return <AdminActivationScreen unavailable={!isSupabaseConfigured}/>;
