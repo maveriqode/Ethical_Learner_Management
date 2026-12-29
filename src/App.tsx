@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Activity, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, ClipboardCheck, FileBadge, FileText, GraduationCap, LayoutDashboard, Menu, MessageSquare, Settings2, ShieldCheck, Users, Video, Wallet, X, LogOut, Shield, Search, Building2, Sparkles } from "lucide-react";
 import { AuthExperience } from "./AuthExperience";
 import AccessManagement from "./AccessManagement";
@@ -47,6 +47,8 @@ function ManagementShell({user,access,logout,navigate}:{user:User;access:AccessC
   const [active,setActive] = useState("Overview");
   const [mobileOpen,setMobileOpen] = useState(false);
   const [moduleSearch,setModuleSearch] = useState("");
+  const [portalPreferenceVersion,setPortalPreferenceVersion] = useState(0);
+  useEffect(()=>{const refresh=()=>setPortalPreferenceVersion(version=>version+1);window.addEventListener("ethical-learner-portal-change",refresh);return()=>window.removeEventListener("ethical-learner-portal-change",refresh);},[]);
   const now = new Date();
   const today = new Intl.DateTimeFormat("en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(now);
   const greeting = now.getHours()<12 ? "Good morning" : now.getHours()<17 ? "Good afternoon" : "Good evening";
@@ -54,7 +56,7 @@ function ManagementShell({user,access,logout,navigate}:{user:User;access:AccessC
   const isHome = active === "Overview";
   const canManageAccess=Boolean(access?.memberships.some(m=>m.membershipStatus==="active"&&m.roles.some(r=>r.role==="admin"&&r.status==="active"&&r.scope==="institution")));
   const activeRoles=Array.from(new Set([...(access?.platformRoles??[]).filter(r=>r.status==="active").map(r=>r.role),...(access?.memberships.flatMap(m=>m.roles.filter(r=>r.status==="active").map(r=>r.role))??[])]));
-  const preferredPortal=(()=>{try{const value=JSON.parse(sessionStorage.getItem("ethical_learner_portal")??"null") as {userId?:string;role?:string}|null;return (value?.userId===access?.userId||value?.userId===user.id)?value.role??null:null;}catch{return null;}})();
+  const preferredPortal=useMemo(()=>{try{const value=JSON.parse(sessionStorage.getItem("ethical_learner_portal")??"null") as {userId?:string;role?:string}|null;return (value?.userId===access?.userId||value?.userId===user.id)?value.role??null:null;}catch{return null;}},[access?.userId,user.id,portalPreferenceVersion]);
   const hasSelectedPortal=(role:string)=>preferredPortal===role&&activeRoles.includes(role as (typeof activeRoles)[number]);
   const hasExplicitPortal=activeRoles.some(role=>hasSelectedPortal(role));
   const initials=(user.email??"EL").slice(0,2).toUpperCase();
