@@ -54,15 +54,18 @@ function ManagementShell({user,access,logout,navigate}:{user:User;access:AccessC
   const isHome = active === "Overview";
   const canManageAccess=Boolean(access?.memberships.some(m=>m.membershipStatus==="active"&&m.roles.some(r=>r.role==="admin"&&r.status==="active"&&r.scope==="institution")));
   const activeRoles=Array.from(new Set([...(access?.platformRoles??[]).filter(r=>r.status==="active").map(r=>r.role),...(access?.memberships.flatMap(m=>m.roles.filter(r=>r.status==="active").map(r=>r.role))??[])]));
+  const preferredPortal=(()=>{try{const value=JSON.parse(sessionStorage.getItem("ethical_learner_portal")??"null") as {userId?:string;role?:string}|null;return value?.userId===access?.userId?value.role??null:null;}catch{return null;}})();
+  const hasSelectedPortal=(role:string)=>preferredPortal===role&&activeRoles.includes(role as (typeof activeRoles)[number]);
+  const hasExplicitPortal=activeRoles.some(role=>hasSelectedPortal(role));
   const initials=(user.email??"EL").slice(0,2).toUpperCase();
   const institutionCount=new Set((access?.memberships??[]).filter(m=>m.membershipStatus==="active"&&m.roles.some(r=>r.status==="active")).map(m=>m.institutionId)).size;
   const visibleGroups=useMemo(()=>groups.map(group=>({...group,items:group.items.filter(([label])=>label.toLowerCase().includes(moduleSearch.trim().toLowerCase())||(descriptions[label]??"").toLowerCase().includes(moduleSearch.trim().toLowerCase()))})).filter(group=>group.items.length),[moduleSearch]);
   if(window.location.pathname==="/bootstrap") return <div className="management-shell-plain"><SuperAdminBootstrap user={user} logout={logout}/></div>;
   if(window.location.pathname==="/users" && (activeRoles.includes("super_admin") || canManageAccess)) return <div className="management-shell-plain"><UserProvisioning user={user} access={access} onBack={()=>navigate("/")}/></div>;
-  if(activeRoles.includes("super_admin")) return <div className="management-shell-plain"><PlatformAdmin user={user} loginId={access?.loginId} logout={logout}/></div>;
-  if(activeRoles.includes("student") && activeRoles.every(role=>role==="student")) return <div className="management-shell-plain"><StudentPortal user={user} logout={logout}/></div>;
-  if(activeRoles.includes("mentor") && activeRoles.every(role=>role==="mentor")) return <div className="management-shell-plain"><MentorPortal user={user} logout={logout}/></div>;
-  if(activeRoles.length>0 && activeRoles.every(role=>role==="admissions"||role==="finance")) return <div className="management-shell-plain"><RoleOperationsPortal user={user} access={access} logout={logout} roles={activeRoles as Array<"admissions"|"finance">}/></div>;
+  if(activeRoles.includes("super_admin") && (!hasExplicitPortal || hasSelectedPortal("super_admin"))) return <div className="management-shell-plain"><PlatformAdmin user={user} loginId={access?.loginId} logout={logout}/></div>;
+  if(activeRoles.includes("student") && (hasSelectedPortal("student") || (!hasExplicitPortal && activeRoles.every(role=>role==="student")))) return <div className="management-shell-plain"><StudentPortal user={user} logout={logout}/></div>;
+  if(activeRoles.includes("mentor") && (hasSelectedPortal("mentor") || (!hasExplicitPortal && activeRoles.every(role=>role==="mentor")))) return <div className="management-shell-plain"><MentorPortal user={user} logout={logout}/></div>;
+  if((hasSelectedPortal("admissions") || hasSelectedPortal("finance")) || (activeRoles.length>0 && activeRoles.every(role=>role==="admissions"||role==="finance"))) return <div className="management-shell-plain"><RoleOperationsPortal user={user} access={access} logout={logout} roles={hasSelectedPortal("admissions")?["admissions"]:hasSelectedPortal("finance")?["finance"]:activeRoles as Array<"admissions"|"finance">}/></div>;
   if(window.location.pathname==="/access") return <div className="management-shell-plain"><AccessManagement user={user} access={access!} onBack={()=>go("Overview")}/></div>;
   return <div className="app-shell institution-app-shell">
     {mobileOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={()=>setMobileOpen(false)} />}
