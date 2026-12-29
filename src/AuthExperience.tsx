@@ -92,6 +92,7 @@ export function LoginScreen({ invitationId, unavailable }: { invitationId?: stri
                 userId: accessData.userId ?? sessionData.session?.user.id,
                 role: selectedRole
               }));
+              window.dispatchEvent(new Event("ethical-learner-portal-change"));
             }
           }
         }
