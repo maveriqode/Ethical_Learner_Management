@@ -6,6 +6,18 @@ import { getSupabaseClient, isSupabaseConfigured } from "./lib/supabase";
 import { validateEmail, validateLoginPassword, validatePasswordConfirmation } from "./lib/auth-validation";
 
 type Page = "login" | "recover" | "reset-password" | "accept-invitation" | "activate-admin" | "access" | "bootstrap" | "app";
+
+// Bound network waits so the login UI cannot remain in its loading state forever.
+function withRequestTimeout<T>(request: Promise<T>, timeoutMs = 20000): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error("request_timeout")), timeoutMs);
+    request.then(
+      value => { window.clearTimeout(timer); resolve(value); },
+      error => { window.clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
 type AuthRenderState = { user: User; access: AccessContext | null; logout: () => Promise<void>; navigate: (path: string) => void; refreshAccess: () => Promise<void> };
 
 function currentPage(): Page {
@@ -65,7 +77,9 @@ export function LoginScreen({ invitationId, unavailable }: { invitationId?: stri
         const { error: inviteLoginError } = await getSupabaseClient().auth.signInWithPassword({ email: inviteEmail.trim().toLowerCase(), password });
         if (inviteLoginError) setError("We couldn’t verify that invited account. Check the invited email and password, then try again.");
       } else {
-        const { data, error: loginError } = await getSupabaseClient().functions.invoke<{session:{access_token:string;refresh_token:string}}>("admin-id-auth", { body: { loginId: normalizedLoginId, password } });
+        const { data, error: loginError } = await withRequestTimeout(
+          getSupabaseClient().functions.invoke<{session:{access_token:string;refresh_token:string}}>("admin-id-auth", { body: { loginId: normalizedLoginId, password } }),
+        );
         if (loginError || !data?.session?.access_token || !data.session.refresh_token) {
           setError("We couldn’t sign you in with those details. Check your Login ID and password, then try again.");
         } else {
@@ -73,7 +87,19 @@ export function LoginScreen({ invitationId, unavailable }: { invitationId?: stri
           if (sessionError) {
             setError("Sign-in could not be completed. Please try again.");
           } else if (sessionData.session?.user.app_metadata?.must_change_password !== true) {
-            const { data: accessData, error: accessError } = await getAccessContext();
+            let accessData: Awaited<ReturnType<typeof getAccessContext>>["data"];
+            let accessError: Awaited<ReturnType<typeof getAccessContext>>["error"];
+            try {
+              const accessResult = await withRequestTimeout(getAccessContext());
+              accessData = accessResult.data;
+              accessError = accessResult.error;
+            } catch (cause) {
+              await getSupabaseClient().auth.signOut();
+              setError(cause instanceof Error && cause.message === "request_timeout"
+                ? "Your account was verified, but institution permissions took too long to load. Please try again."
+                : "We couldn’t verify your portal permissions right now. Please try again.");
+              return;
+            }
             const roleIsAssigned = selectedRole === "super_admin"
               ? Boolean(accessData?.platformRoles?.some(role => role.role === "super_admin" && role.status === "active"))
               : Boolean(accessData?.memberships?.some(membership =>
@@ -97,7 +123,11 @@ export function LoginScreen({ invitationId, unavailable }: { invitationId?: stri
           }
         }
       }
-    } catch { setError("Sign-in is temporarily unavailable. Please try again later."); }
+    } catch (cause) {
+      setError(cause instanceof Error && cause.message === "request_timeout"
+        ? "Sign-in is taking longer than expected. Check your connection and try again."
+        : "Sign-in is temporarily unavailable. Please try again later.");
+    }
     finally { setBusy(false); }
   }
   const selectedPortal = loginPortals.find(portal => portal.id === selectedRole);
